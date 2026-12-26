@@ -31,6 +31,11 @@ var clues_found := 0
 var route_stops_found := 0
 var orchard_gates_found := 0
 var festival_tokens_found := 0
+var pause_overlay: PanelContainer
+var map_label: Label
+var audio_player: AudioStreamPlayer
+var game_paused := false
+var save_path := "user://gta_kashmir_save.cfg"
 var sprint_held := false
 var touch_inputs := {"up": false, "down": false, "left": false, "right": false}
 var mission_names := [
@@ -72,6 +77,8 @@ func _ready() -> void:
 	_build_mission_pickups()
 	_build_camera()
 	_build_hud()
+	_build_audio()
+	_load_progress()
 	_update_hud()
 
 func _setup_input() -> void:
@@ -125,6 +132,8 @@ func _build_world() -> void:
 		_make_tree(Vector3(x, 0, z))
 
 	_make_market_stalls()
+	_make_street_details()
+	_make_orchard_rows()
 	_make_sign(Vector3(4, 3.8, -12), "SOPORE MARKET")
 	_make_sign(Vector3(-42, 3.8, 34), "JHELUM RIVERFRONT")
 	_make_sign(Vector3(67, 3.8, 55), "APPLE ORCHARDS")
@@ -199,6 +208,34 @@ func _make_building(pos: Vector3, size: Vector3, color: Color) -> void:
 		balcony_rail.position = balcony.position + Vector3(0, 0.35, 0.5)
 		balcony_rail.material_override = _material(Color(0.34, 0.3, 0.25))
 		body.add_child(balcony_rail)
+
+func _make_street_details() -> void:
+	for i in range(12):
+		var z := -82.0 + float(i) * 14.0
+		_make_box("Market paving", Vector3(13.0, 0.09, z), Vector3(2.2, 0.12, 7.0), Color(0.48, 0.43, 0.35))
+		_make_box("Shop awning", Vector3(22.0, 4.1, z - 2.0), Vector3(5.8, 0.22, 2.0), Color(0.62, 0.25 + float(i % 3) * 0.08, 0.16))
+	for i in range(8):
+		var z := -68.0 + float(i) * 18.0
+		_make_box("River promenade bench", Vector3(-35.0, 0.55, z), Vector3(2.8, 0.18, 0.7), Color(0.36, 0.23, 0.14))
+		_make_box("Bench legs", Vector3(-35.0, 0.28, z), Vector3(0.18, 0.55, 0.7), Color(0.22, 0.18, 0.14))
+	for i in range(10):
+		var z := -78.0 + float(i) * 16.0
+		_make_box("Road centre dash", Vector3(5.0, 0.12, z), Vector3(0.18, 0.025, 5.0), Color(0.86, 0.78, 0.54))
+
+func _make_orchard_rows() -> void:
+	for row in range(4):
+		for col in range(7):
+			var pos := Vector3(55.0 + float(row) * 16.0, 0.0, 18.0 + float(col) * 14.0)
+			_make_tree(pos)
+			for j in range(3):
+				var apple := MeshInstance3D.new()
+				var mesh := SphereMesh.new()
+				mesh.radius = 0.16
+				mesh.height = 0.3
+				apple.mesh = mesh
+				apple.position = pos + Vector3(-0.55 + float(j) * 0.55, 3.0 + float(j % 2) * 0.35, 0.15)
+				apple.material_override = _material(Color(0.72, 0.16, 0.12))
+				add_child(apple)
 
 func _make_tree(pos: Vector3) -> void:
 	var trunk := MeshInstance3D.new()
@@ -383,6 +420,11 @@ func _build_pedestrians() -> void:
 		pedestrian_velocities.append(Vector3(speed, 0, 0))
 
 func _process(delta: float) -> void:
+	if map_label and not game_paused:
+		var target := mission_positions[mission_index] if not campaign_complete else players[active_player].global_position
+		var current := vehicle.global_position if driving else players[active_player].global_position
+		var offset := target - current
+		map_label.text = "OBJECTIVE  %s  |  %dm" % [_zone_name(target), int(Vector2(offset.x, offset.z).length())]
 	animation_clock += delta
 	for i in range(players.size()):
 		var moving := players[i].velocity.length() > 0.8 and players[i].visible
@@ -587,6 +629,7 @@ func _on_pickup_entered(body: Node3D, pickup: Area3D, kind: String) -> void:
 		festival_tokens_found += 1
 		pickup.queue_free()
 		hint_label.text = "Festival ribbons collected: %d/3" % festival_tokens_found
+	_play_chime(740.0)
 	_update_hud()
 
 func _build_camera() -> void:
@@ -678,6 +721,48 @@ func _build_hud() -> void:
 	help_button.position = Vector2(-118, -158)
 	help_button.pressed.connect(_show_help)
 	root.add_child(help_button)
+	var pause_button := Button.new()
+	pause_button.text = "Ⅱ"
+	pause_button.custom_minimum_size = Vector2(66, 58)
+	pause_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	pause_button.position = Vector2(-84, 18)
+	pause_button.pressed.connect(_toggle_pause)
+	root.add_child(pause_button)
+	map_label = Label.new()
+	map_label.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	map_label.position = Vector2(-250, 86)
+	map_label.custom_minimum_size = Vector2(230, 46)
+	map_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	root.add_child(map_label)
+	pause_overlay = PanelContainer.new()
+	pause_overlay.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	pause_overlay.position = Vector2(-180, -150)
+	pause_overlay.custom_minimum_size = Vector2(360, 300)
+	pause_overlay.visible = false
+	pause_overlay.process_mode = Node.PROCESS_MODE_ALWAYS
+	root.add_child(pause_overlay)
+	var pause_column := VBoxContainer.new()
+	pause_overlay.add_child(pause_column)
+	var pause_title := Label.new()
+	pause_title.text = "SOPORE — PAUSED"
+	pause_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	pause_column.add_child(pause_title)
+	var resume_button := Button.new()
+	resume_button.text = "RESUME"
+	resume_button.pressed.connect(_toggle_pause)
+	pause_column.add_child(resume_button)
+	var save_button := Button.new()
+	save_button.text = "SAVE PROGRESS"
+	save_button.pressed.connect(_save_progress)
+	pause_column.add_child(save_button)
+	var map_button := Button.new()
+	map_button.text = "MAP & OBJECTIVES"
+	map_button.pressed.connect(_show_map)
+	pause_column.add_child(map_button)
+	var close_button := Button.new()
+	close_button.text = "CLOSE"
+	close_button.pressed.connect(_toggle_pause)
+	pause_column.add_child(close_button)
 
 func _add_hold_button(parent: Control, caption: String, offset: Vector2, direction: String) -> void:
 	var button := Button.new()
@@ -813,6 +898,7 @@ func _on_mission_area_entered(body: Node3D, marker_index: int) -> void:
 		hint_label.text = "Collect all three festival ribbons first (%d/3)." % festival_tokens_found
 		return
 	mission_complete = true
+	_play_chime(990.0)
 	var completed_marker := get_node_or_null("MissionMarker_%02d" % mission_index)
 	if completed_marker:
 		completed_marker.visible = false
@@ -829,7 +915,94 @@ func _on_mission_area_entered(body: Node3D, marker_index: int) -> void:
 			next_marker.visible = true
 		hint_label.text = "Mission complete! Next objective unlocked."
 	mission_complete = false
+	_save_progress()
 	_update_hud()
+
+
+func _build_audio() -> void:
+	audio_player = AudioStreamPlayer.new()
+	audio_player.volume_db = -9.0
+	add_child(audio_player)
+
+func _play_chime(frequency: float = 660.0) -> void:
+	if audio_player == null:
+		return
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = 22050
+	wav.stereo = false
+	var samples := PackedByteArray()
+	var count := 3307
+	samples.resize(count * 2)
+	for i in range(count):
+		var t := float(i) / 22050.0
+		var envelope := 1.0 - float(i) / float(count)
+		samples.encode_s16(i * 2, int(sin(TAU * frequency * t) * envelope * 5000.0))
+	wav.data = samples
+	audio_player.stream = wav
+	audio_player.play()
+
+func _zone_name(pos: Vector3) -> String:
+	if pos.x < -48.0:
+		return "JHELUM RIVERFRONT"
+	if pos.x > 48.0:
+		return "APPLE ORCHARDS"
+	if pos.z > 58.0:
+		return "FESTIVAL SQUARE"
+	if pos.z < -32.0:
+		return "APPLE MANDI"
+	return "SOPORE MARKET"
+
+func _toggle_pause() -> void:
+	game_paused = not game_paused
+	pause_overlay.visible = game_paused
+	get_tree().paused = game_paused
+
+func _show_map() -> void:
+	if campaign_complete:
+		hint_label.text = "Explore Jhelum riverfront, Sopore market, apple mandi and orchard outskirts."
+	else:
+		hint_label.text = "Map: %s. Objective: %s" % [_zone_name(mission_positions[mission_index]), mission_objectives[mission_index]]
+
+func _save_progress() -> void:
+	var config := ConfigFile.new()
+	config.set_value("campaign", "mission_index", mission_index)
+	config.set_value("campaign", "campaign_complete", campaign_complete)
+	config.set_value("player", "active_character", active_player)
+	config.set_value("player", "position", players[active_player].global_position)
+	config.set_value("vehicle", "position", vehicle.global_position)
+	var error := config.save(save_path)
+	if error == OK:
+		hint_label.text = "Progress saved on this device."
+		_play_chime(880.0)
+	else:
+		hint_label.text = "Save failed (%d)." % error
+
+func _load_progress() -> void:
+	var config := ConfigFile.new()
+	if config.load(save_path) != OK:
+		return
+	mission_index = clampi(int(config.get_value("campaign", "mission_index", 0)), 0, mission_names.size() - 1)
+	campaign_complete = bool(config.get_value("campaign", "campaign_complete", false))
+	active_player = clampi(int(config.get_value("player", "active_character", 0)), 0, players.size() - 1)
+	var saved_position: Variant = config.get_value("player", "position", players[active_player].global_position)
+	if saved_position is Vector3:
+		players[active_player].global_position = saved_position
+	for i in range(players.size()):
+		players[i].visible = i == active_player
+	var saved_car: Variant = config.get_value("vehicle", "position", vehicle.global_position)
+	if saved_car is Vector3:
+		vehicle.global_position = saved_car
+	for i in range(mission_positions.size()):
+		var marker := get_node_or_null("MissionMarker_%02d" % i)
+		if marker:
+			marker.visible = not campaign_complete and i == mission_index
+	if mission_index == 3:
+		mission_time_remaining = 90.0
+
+func _exit_tree() -> void:
+	if not players.is_empty() and vehicle != null:
+		_save_progress()
 
 func _show_help() -> void:
 	hint_label.text = "Use the left controls to walk. SWITCH changes friend. Reach the gold marker."
