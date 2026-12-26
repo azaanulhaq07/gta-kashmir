@@ -21,6 +21,8 @@ var driving := false
 var vehicle_speed := 0.0
 var pedestrians: Array[Node3D] = []
 var pedestrian_velocities: Array[Vector3] = []
+var apples_collected := 0
+var clues_found := 0
 var touch_inputs := {"up": false, "down": false, "left": false, "right": false}
 var mission_names := [
 	"Back in Sopore",
@@ -57,6 +59,7 @@ func _ready() -> void:
 	_build_players()
 	_build_vehicle()
 	_build_mission_markers()
+	_build_mission_pickups()
 	_build_camera()
 	_build_hud()
 	_update_hud()
@@ -418,6 +421,55 @@ func _build_mission_markers() -> void:
 		add_child(marker)
 		marker.visible = i == mission_index
 
+func _build_mission_pickups() -> void:
+	# Mission 2: collect the five misplaced apple crates around the mandi.
+	var apple_spots := [
+		Vector3(-5, 0.8, -50), Vector3(3, 0.8, -55),
+		Vector3(12, 0.8, -46), Vector3(18, 0.8, -57),
+		Vector3(-2, 0.8, -38)
+	]
+	for i in range(apple_spots.size()):
+		_make_pickup("Mandi Apple %02d" % i, apple_spots[i], Color(0.86, 0.18, 0.12), "apple")
+	# Mission 5: find three keepsake clues along the Jhelum promenade.
+	var clue_spots := [
+		Vector3(-43, 0.8, -58), Vector3(-43, 0.8, -8),
+		Vector3(-43, 0.8, 48)
+	]
+	for i in range(clue_spots.size()):
+		_make_pickup("River Clue %02d" % i, clue_spots[i], Color(0.2, 0.85, 0.95), "clue")
+
+func _make_pickup(label_text: String, pos: Vector3, color: Color, kind: String) -> void:
+	var pickup := Area3D.new()
+	pickup.name = label_text
+	pickup.position = pos
+	var visual := MeshInstance3D.new()
+	var mesh := SphereMesh.new()
+	mesh.radius = 0.55
+	mesh.height = 1.1
+	visual.mesh = mesh
+	visual.material_override = _material(color)
+	pickup.add_child(visual)
+	var collision := CollisionShape3D.new()
+	var shape := SphereShape3D.new()
+	shape.radius = 1.5
+	collision.shape = shape
+	pickup.add_child(collision)
+	pickup.body_entered.connect(_on_pickup_entered.bind(pickup, kind))
+	add_child(pickup)
+
+func _on_pickup_entered(body: Node3D, pickup: Area3D, kind: String) -> void:
+	if body != players[active_player] and body != vehicle:
+		return
+	if kind == "apple" and mission_index == 1:
+		apples_collected += 1
+		pickup.queue_free()
+		hint_label.text = "Apple crates found: %d/5" % apples_collected
+	elif kind == "clue" and mission_index == 4:
+		clues_found += 1
+		pickup.queue_free()
+		hint_label.text = "River clues found: %d/3" % clues_found
+	_update_hud()
+
 func _build_camera() -> void:
 	camera_pivot = Node3D.new()
 	add_child(camera_pivot)
@@ -603,6 +655,12 @@ func _on_mission_area_entered(body: Node3D, marker_index: int) -> void:
 	if campaign_complete or marker_index != mission_index or mission_complete:
 		return
 	if body != players[active_player] and body != vehicle:
+		return
+	if mission_index == 1 and apples_collected < 5:
+		hint_label.text = "Find all five glowing apple crates around the mandi first (%d/5)." % apples_collected
+		return
+	if mission_index == 4 and clues_found < 3:
+		hint_label.text = "Search the riverfront for all three clues first (%d/3)." % clues_found
 		return
 	mission_complete = true
 	var completed_marker := get_node_or_null("MissionMarker_%02d" % mission_index)
