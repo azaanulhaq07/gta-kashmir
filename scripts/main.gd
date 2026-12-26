@@ -21,11 +21,14 @@ var driving := false
 var vehicle_speed := 0.0
 var pedestrians: Array[Node3D] = []
 var pedestrian_velocities: Array[Vector3] = []
+var pedestrian_arm_nodes: Array = []
+var pedestrian_leg_nodes: Array = []
 var player_arm_nodes: Array = []
 var player_leg_nodes: Array = []
 var traffic_cars: Array[Node3D] = []
 var traffic_speeds: Array[float] = []
 var animation_clock := 0.0
+var last_autosave_second := -1
 var apples_collected := 0
 var clues_found := 0
 var route_stops_found := 0
@@ -141,10 +144,52 @@ func _build_world() -> void:
 	_make_market_stalls()
 	_make_street_details()
 	_make_orchard_rows()
+	_make_street_life()
 	_make_sign(Vector3(4, 3.8, -12), "SOPORE MARKET")
 	_make_sign(Vector3(-42, 3.8, 34), "JHELUM RIVERFRONT")
 	_make_sign(Vector3(67, 3.8, 55), "APPLE ORCHARDS")
 	_make_box("Festival Square", Vector3(8, 0.08, 72), Vector3(38, 0.18, 24), Color(0.58, 0.48, 0.34))
+
+func _make_street_life() -> void:
+	# Lightweight visual details add depth without expensive collision bodies.
+	for i in range(9):
+		var z := -76.0 + float(i) * 18.0
+		_make_decor_box("Riverfront bollard", Vector3(-30.0, 0.48, z), Vector3(0.42, 0.96, 0.42), Color(0.55, 0.53, 0.47))
+		_make_decor_box("Market drain cover", Vector3(15.0, 0.16, z + 5.0), Vector3(1.2, 0.05, 0.65), Color(0.22, 0.23, 0.22))
+	for i in range(6):
+		var z := -64.0 + float(i) * 24.0
+		_make_decor_box("Utility pole", Vector3(30.0, 4.2, z), Vector3(0.22, 8.4, 0.22), Color(0.28, 0.24, 0.19))
+		_make_decor_box("Utility crossbar", Vector3(30.0, 7.8, z), Vector3(3.0, 0.16, 0.18), Color(0.28, 0.24, 0.19))
+		_make_decor_box("Cable span", Vector3(15.0, 7.55, z + 12.0), Vector3(27.0, 0.07, 0.07), Color(0.12, 0.12, 0.12))
+	for i in range(4):
+		var sign := Label3D.new()
+		sign.text = ["FRESH APPLES", "KASHMIRI KEHWA", "SOPORE BAZAAR", "WELCOME"][i]
+		sign.position = Vector3(19.8, 3.2, -68.0 + float(i) * 38.0)
+		sign.font_size = 25
+		sign.outline_size = 5
+		sign.modulate = Color(1.0, 0.88, 0.65)
+		add_child(sign)
+	for i in range(5):
+		var planter_pos := Vector3(-26.0, 0.18, -58.0 + float(i) * 25.0)
+		_make_decor_box("Promenade planter", planter_pos, Vector3(2.0, 0.36, 1.25), Color(0.39, 0.29, 0.2))
+		var shrub := MeshInstance3D.new()
+		var shrub_mesh := SphereMesh.new()
+		shrub_mesh.radius = 0.72
+		shrub_mesh.height = 1.0
+		shrub.mesh = shrub_mesh
+		shrub.position = planter_pos + Vector3(0, 0.75, 0)
+		shrub.material_override = _material(Color(0.2, 0.38, 0.2))
+		add_child(shrub)
+
+func _make_decor_box(label_text: String, pos: Vector3, size: Vector3, color: Color) -> void:
+	var visual := MeshInstance3D.new()
+	visual.name = label_text
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	visual.mesh = mesh
+	visual.position = pos
+	visual.material_override = _material(color)
+	add_child(visual)
 
 func _make_box(label: String, pos: Vector3, size: Vector3, color: Color) -> StaticBody3D:
 	var body := StaticBody3D.new()
@@ -438,6 +483,8 @@ func _build_pedestrians() -> void:
 		head.position.y = 1.65
 		head.material_override = _material(Color(0.68, 0.48, 0.34))
 		person.add_child(head)
+		var npc_arms: Array[MeshInstance3D] = []
+		var npc_legs: Array[MeshInstance3D] = []
 		for side in [-1.0, 1.0]:
 			var arm := MeshInstance3D.new()
 			var arm_mesh := CapsuleMesh.new()
@@ -447,6 +494,7 @@ func _build_pedestrians() -> void:
 			arm.position = Vector3(side * 0.34, 0.82, 0)
 			arm.material_override = _material(colors[i % colors.size()].darkened(0.1))
 			person.add_child(arm)
+			npc_arms.append(arm)
 			var leg := MeshInstance3D.new()
 			var leg_mesh := CapsuleMesh.new()
 			leg_mesh.radius = 0.13
@@ -455,7 +503,10 @@ func _build_pedestrians() -> void:
 			leg.position = Vector3(side * 0.15, 0.28, 0)
 			leg.material_override = _material(Color(0.16, 0.18, 0.2))
 			person.add_child(leg)
+			npc_legs.append(leg)
 		add_child(person)
+		pedestrian_arm_nodes.append(npc_arms)
+		pedestrian_leg_nodes.append(npc_legs)
 		pedestrians.append(person)
 		npc_dialogue_counts.append(0)
 		var speed := 0.55 if i % 2 == 0 else -0.55
@@ -475,6 +526,11 @@ func _process(delta: float) -> void:
 		for j in range(2):
 			player_arm_nodes[i][j].rotation.x = -swing if j == 0 else swing
 			player_leg_nodes[i][j].rotation.x = swing if j == 0 else -swing
+	for i in range(pedestrians.size()):
+		var npc_swing := sin(animation_clock * 5.5 + float(i)) * 0.18
+		for j in range(2):
+			pedestrian_arm_nodes[i][j].rotation.x = npc_swing if j == 0 else -npc_swing
+			pedestrian_leg_nodes[i][j].rotation.x = -npc_swing if j == 0 else npc_swing
 	for i in range(traffic_cars.size()):
 		var car := traffic_cars[i]
 		car.position.z += traffic_speeds[i] * delta
@@ -700,6 +756,7 @@ func _on_pickup_entered(body: Node3D, pickup: Area3D, kind: String) -> void:
 		pickup.queue_free()
 		hint_label.text = "Festival ribbons collected: %d/3" % festival_tokens_found
 	_play_chime(740.0)
+	_save_progress(false)
 	_update_hud()
 
 func _build_camera() -> void:
@@ -922,9 +979,13 @@ func _physics_process(delta: float) -> void:
 		if seconds_left != last_timer_display:
 			last_timer_display = seconds_left
 			hint_label.text = "Delivery deadline: %d seconds — reach the gold marker!" % seconds_left
+			if seconds_left % 10 == 0 and seconds_left != last_autosave_second:
+				last_autosave_second = seconds_left
+				_save_progress(false)
 		if mission_time_remaining <= 0.0:
 			mission_time_remaining = 90.0
 			last_timer_display = -1
+			last_autosave_second = -1
 			if driving:
 				vehicle.global_position = Vector3(5, 0.05, 10)
 				vehicle.velocity = Vector3.ZERO
@@ -1047,6 +1108,7 @@ func _on_mission_area_entered(body: Node3D, marker_index: int) -> void:
 		if mission_index == 3:
 			mission_time_remaining = 90.0
 			last_timer_display = -1
+			last_autosave_second = -1
 		var next_marker := get_node_or_null("MissionMarker_%02d" % mission_index)
 		if next_marker:
 			next_marker.visible = true
@@ -1112,6 +1174,7 @@ func _reset_campaign() -> void:
 	campaign_complete = false
 	mission_time_remaining = 0.0
 	last_timer_display = -1
+	last_autosave_second = -1
 	apples_collected = 0
 	clues_found = 0
 	route_stops_found = 0
