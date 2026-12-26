@@ -25,6 +25,7 @@ var pedestrian_arm_nodes: Array = []
 var pedestrian_leg_nodes: Array = []
 var pedestrian_patrol_bounds: Array[Vector2] = []
 var vehicle_wheels: Array[MeshInstance3D] = []
+var imported_vehicle_wheels: Array[Node3D] = []
 var pickup_home_positions: Dictionary = {}
 var speed_label: Label
 var player_arm_nodes: Array = []
@@ -389,20 +390,24 @@ func _make_bridge() -> void:
 			bridge_visual.scale = Vector3(1.0, 1.0, 1.0)
 			add_child(bridge_visual)
 	for side in [-1.0, 1.0]:
-		_make_decor_box("Bridge Rail Collision Visual", Vector3(-65, 2.4, side * 3), Vector3(34, 1.2, 0.35), Color(0.28, 0.19, 0.13))
+		_make_box("Bridge Rail", Vector3(-65, 2.4, side * 3), Vector3(34, 1.2, 0.35), Color(0.28, 0.19, 0.13))
 
 func _make_market_stalls() -> void:
 	var market_scene: PackedScene = load("res://assets/3d/shops/market_stalls.glb") as PackedScene
+	var imported_stalls := false
 	if market_scene != null:
 		var market_visual := market_scene.instantiate() as Node3D
 		if market_visual != null:
 			market_visual.position = Vector3(-2.0, 0.0, -22.0)
 			market_visual.scale = Vector3(1.5, 1.5, 1.5)
 			add_child(market_visual)
-	for i in range(5):
-		var stall_pos := Vector3(-2.0 + float(i) * 5.0, 0, -4)
-		_make_box("Market Stall Counter", stall_pos + Vector3(0, 0.65, 0), Vector3(3.8, 1.3, 2.0), Color(0.48, 0.29, 0.16))
-		_make_box("Market Stall Canopy", stall_pos + Vector3(0, 2.0, 0), Vector3(4.2, 0.25, 2.5), [Color(0.68, 0.2, 0.16), Color(0.2, 0.42, 0.32), Color(0.78, 0.62, 0.25)][i % 3])
+			imported_stalls = true
+	# Procedural counters are a fallback only; don't stack them on top of the GLB.
+	if not imported_stalls:
+		for i in range(5):
+			var stall_pos := Vector3(-2.0 + float(i) * 5.0, 0, -4)
+			_make_box("Market Stall Counter", stall_pos + Vector3(0, 0.65, 0), Vector3(3.8, 1.3, 2.0), Color(0.48, 0.29, 0.16))
+			_make_box("Market Stall Canopy", stall_pos + Vector3(0, 2.0, 0), Vector3(4.2, 0.25, 2.5), [Color(0.68, 0.2, 0.16), Color(0.2, 0.42, 0.32), Color(0.78, 0.62, 0.25)][i % 3])
 
 	for i in range(3):
 		var crate := MeshInstance3D.new()
@@ -630,6 +635,9 @@ func _process(delta: float) -> void:
 	if driving:
 		for wheel in vehicle_wheels:
 			wheel.rotation.x += vehicle_speed * delta * 1.8
+		for wheel in imported_vehicle_wheels:
+			if is_instance_valid(wheel):
+				wheel.rotation.x += vehicle_speed * delta * 1.8
 	for i in range(traffic_cars.size()):
 		var car := traffic_cars[i]
 		car.position.z += traffic_speeds[i] * delta
@@ -820,7 +828,17 @@ func _build_vehicle() -> void:
 			car_visual.name = "Imported Hatchback Model"
 			car_visual.scale = Vector3.ONE
 			vehicle.add_child(car_visual)
+			_collect_vehicle_wheels(car_visual)
 	add_child(vehicle)
+
+func _collect_vehicle_wheels(root: Node) -> void:
+	# Imported vehicle packs often expose wheel pivots as named nodes. Collect
+	# those pivots so the visible GLB wheels animate, not only hidden placeholders.
+	var node_name := root.name.to_lower()
+	if root is Node3D and (node_name.contains("wheel") or node_name.contains("tire") or node_name.contains("tyre")):
+		imported_vehicle_wheels.append(root as Node3D)
+	for child in root.get_children():
+		_collect_vehicle_wheels(child)
 
 func _build_mission_markers() -> void:
 	for i in range(mission_positions.size()):
@@ -1440,9 +1458,11 @@ func _reset_campaign() -> void:
 	driving = false
 	vehicle_speed = 0.0
 	vehicle.global_position = Vector3(5, 0.05, 10)
+	vehicle.rotation = Vector3.ZERO
 	vehicle.velocity = Vector3.ZERO
 	for i in range(players.size()):
 		players[i].global_position = Vector3(-3.0 + float(i) * 2.0, 0.05, 8.0)
+		players[i].rotation = Vector3.ZERO
 		players[i].velocity = Vector3.ZERO
 		players[i].visible = i == 0
 	active_player = 0
@@ -1482,7 +1502,9 @@ func _save_progress(show_feedback: bool = true) -> void:
 	config.set_value("settings", "audio_muted", audio_muted)
 	config.set_value("player", "active_character", active_player)
 	config.set_value("player", "position", players[active_player].global_position)
+	config.set_value("player", "rotation", players[active_player].global_rotation)
 	config.set_value("vehicle", "position", vehicle.global_position)
+	config.set_value("vehicle", "rotation", vehicle.global_rotation)
 	var error := config.save(save_path)
 	if error == OK:
 		if show_feedback and hint_label:
@@ -1515,11 +1537,17 @@ func _load_progress() -> void:
 	var saved_position: Variant = config.get_value("player", "position", players[active_player].global_position)
 	if saved_position is Vector3:
 		players[active_player].global_position = saved_position
+	var saved_player_rotation: Variant = config.get_value("player", "rotation", players[active_player].global_rotation)
+	if saved_player_rotation is Vector3:
+		players[active_player].global_rotation = saved_player_rotation
 	for i in range(players.size()):
 		players[i].visible = i == active_player
 	var saved_car: Variant = config.get_value("vehicle", "position", vehicle.global_position)
 	if saved_car is Vector3:
 		vehicle.global_position = saved_car
+	var saved_car_rotation: Variant = config.get_value("vehicle", "rotation", vehicle.global_rotation)
+	if saved_car_rotation is Vector3:
+		vehicle.global_rotation = saved_car_rotation
 	for i in range(mission_positions.size()):
 		var marker := get_node_or_null("MissionMarker_%02d" % i)
 		if marker:
