@@ -421,9 +421,9 @@ func _build_pedestrians() -> void:
 
 func _process(delta: float) -> void:
 	if map_label and not game_paused:
-		var target := mission_positions[mission_index] if not campaign_complete else players[active_player].global_position
-		var current := vehicle.global_position if driving else players[active_player].global_position
-		var offset := target - current
+		var target: Vector3 = mission_positions[mission_index] if not campaign_complete else players[active_player].global_position
+		var current: Vector3 = vehicle.global_position if driving else players[active_player].global_position
+		var offset: Vector3 = target - current
 		map_label.text = "OBJECTIVE  %s  |  %dm" % [_zone_name(target), int(Vector2(offset.x, offset.z).length())]
 	animation_clock += delta
 	for i in range(players.size()):
