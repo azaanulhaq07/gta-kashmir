@@ -155,10 +155,11 @@ func _build_world() -> void:
 	_make_river_lamps()
 
 	_build_imported_buildings()
+	_build_east_residential_district()
 
-	for i in range(36):
-		var x := 48.0 + float(i % 6) * 10.0
-		var z := -88.0 + float(i / 6) * 31.0
+	for i in range(22):
+		var x := 104.0 + float(i % 2) * 5.0
+		var z := -88.0 + float(i / 2) * 16.0
 		_make_tree(Vector3(x, 0, z))
 
 	_make_market_stalls()
@@ -950,6 +951,48 @@ func _build_imported_buildings() -> void:
 			building_collision.add_child(building_shape)
 			add_child(building_collision)
 
+
+
+func _build_east_residential_district() -> void:
+	# A second neighbourhood gives Sopore a connected town edge beyond the bazaar.
+	_make_box("East residential avenue", Vector3(72, 0.025, 0), Vector3(8.5, 0.14, 178), Color(0.25, 0.26, 0.25))
+	for i in range(5):
+		var z := -72.0 + float(i) * 36.0
+		_make_box("Residential cross street", Vector3(72, 0.03, z), Vector3(68, 0.14, 6.5), Color(0.28, 0.28, 0.27))
+		_make_box("Residential pavement west", Vector3(64.5, 0.10, z), Vector3(2.0, 0.18, 6.5), Color(0.48, 0.46, 0.39))
+		_make_box("Residential pavement east", Vector3(79.5, 0.10, z), Vector3(2.0, 0.18, 6.5), Color(0.48, 0.46, 0.39))
+	var house_paths := [
+		"res://assets/3d/houses/house_simple.glb",
+		"res://assets/3d/houses/house_two_storey.glb",
+		"res://assets/3d/shops/shop_simple.glb",
+		"res://assets/3d/shops/shop_corner.glb"
+	]
+	for i in range(10):
+		var side := -1.0 if i % 2 == 0 else 1.0
+		var row := int(i / 2)
+		var asset_index := (i + row) % house_paths.size()
+		var packed: PackedScene = load(house_paths[asset_index]) as PackedScene
+		if packed == null:
+			continue
+		var home := packed.instantiate() as Node3D
+		if home == null:
+			continue
+		home.name = "East Sopore Residence %02d" % i
+		home.position = Vector3(72.0 + side * 22.0, 0.0, -72.0 + float(row) * 36.0)
+		home.scale = Vector3(3.8, 3.8, 3.8)
+		home.rotation.y = PI if side > 0.0 else 0.0
+		add_child(home)
+		_dress_kashmiri_facade(home, i + 2, asset_index)
+		var body := StaticBody3D.new()
+		body.name = "Residential building collision"
+		body.position = home.position + Vector3(0, 3.2, 0)
+		var shape := CollisionShape3D.new()
+		var footprint := BoxShape3D.new()
+		footprint.size = Vector3(9.0, 6.4, 9.0)
+		shape.shape = footprint
+		body.add_child(shape)
+		add_child(body)
+	_make_sign(Vector3(72, 3.5, -91), "EAST SOPORE")
 
 func _dress_kashmiri_facade(building: Node3D, index: int, asset_index: int) -> void:
 	# Layered timber trim, projecting shop awnings, balconies and warm windows
