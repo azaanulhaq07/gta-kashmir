@@ -151,6 +151,7 @@ func _build_world() -> void:
 	_make_box("Cross Street", Vector3(10, 0.03, 18), Vector3(120, 0.13, 8), Color(0.29, 0.29, 0.28))
 	_make_box("South Road", Vector3(18, 0.03, 68), Vector3(115, 0.13, 8), Color(0.29, 0.29, 0.28))
 	_make_bridge()
+	_make_riverfront_environment()
 	_make_river_lamps()
 
 	_build_imported_buildings()
@@ -507,6 +508,72 @@ func _make_market_stalls() -> void:
 			apple.position = crate.position + Vector3(-0.5 + float(j % 3) * 0.45, 0.5, -0.25 + float(j / 3) * 0.42)
 			apple.material_override = _material(Color(0.72, 0.16 + float(j % 2) * 0.25, 0.12))
 			add_child(apple)
+
+
+func _make_riverfront_environment() -> void:
+	# A layered stone river edge and promenade replace the abrupt slab-like river boundary.
+	var stone := _material(Color(0.39, 0.40, 0.36))
+	var stone_light := _material(Color(0.53, 0.52, 0.46))
+	var path_material := _material(Color(0.48, 0.46, 0.40))
+	var dark_stone := _material(Color(0.27, 0.30, 0.29))
+	for side in [-1.0, 1.0]:
+		var edge_x := -65.0 + side * 11.0
+		# Continuous retaining wall, capstones and a broad pedestrian promenade.
+		var wall := MeshInstance3D.new()
+		wall.name = "Jhelum stone retaining wall"
+		var wall_mesh := BoxMesh.new()
+		wall_mesh.size = Vector3(0.9, 1.35, 214.0)
+		wall.mesh = wall_mesh
+		wall.position = Vector3(edge_x, 0.48, 0)
+		wall.material_override = stone
+		add_child(wall)
+		var cap := MeshInstance3D.new()
+		var cap_mesh := BoxMesh.new()
+		cap_mesh.size = Vector3(1.35, 0.22, 216.0)
+		cap.mesh = cap_mesh
+		cap.position = Vector3(edge_x, 1.22, 0)
+		cap.material_override = stone_light
+		add_child(cap)
+		var promenade_x := edge_x + side * 2.1
+		var promenade := MeshInstance3D.new()
+		promenade.name = "Riverfront stone promenade"
+		var promenade_mesh := BoxMesh.new()
+		promenade_mesh.size = Vector3(3.3, 0.16, 216.0)
+		promenade.mesh = promenade_mesh
+		promenade.position = Vector3(promenade_x, 0.12, 0)
+		promenade.material_override = path_material
+		add_child(promenade)
+		# Expansion joints and occasional darker stone panels add scale to the path.
+		for i in range(22):
+			var z := -103.0 + float(i) * 9.8
+			var joint := MeshInstance3D.new()
+			var joint_mesh := BoxMesh.new()
+			joint_mesh.size = Vector3(3.1, 0.025, 0.10)
+			joint.mesh = joint_mesh
+			joint.position = Vector3(promenade_x, 0.215, z)
+			joint.material_override = dark_stone
+			add_child(joint)
+		# Regular stone bollards protect the walking edge without blocking the view.
+		for i in range(18):
+			var z := -96.0 + float(i) * 11.3
+			var bollard := MeshInstance3D.new()
+			var bollard_mesh := CylinderMesh.new()
+			bollard_mesh.top_radius = 0.13
+			bollard_mesh.bottom_radius = 0.17
+			bollard_mesh.height = 0.85
+			bollard.mesh = bollard_mesh
+			bollard.position = Vector3(edge_x + side * 0.95, 0.52, z)
+			bollard.material_override = dark_stone
+			add_child(bollard)
+	# Low water highlights create a little surface variation without expensive particles.
+	for i in range(26):
+		var ripple := MeshInstance3D.new()
+		var ripple_mesh := BoxMesh.new()
+		ripple_mesh.size = Vector3(1.8 + float(i % 4) * 0.65, 0.018, 0.12)
+		ripple.mesh = ripple_mesh
+		ripple.position = Vector3(-74.0 + float(i % 7) * 2.7, 0.015, -94.0 + float(i) * 7.4)
+		ripple.material_override = _material(Color(0.34, 0.56, 0.62, 0.62))
+		add_child(ripple)
 
 func _make_river_lamps() -> void:
 	for i in range(10):
