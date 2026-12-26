@@ -81,22 +81,76 @@ func _run_smoke_test() -> void:
 			quit(1)
 			return
 
-	# Exercise each collection path instead of checking only that the nodes exist.
-	var checks := [
-		["apple", "apples_collected", 1],
-		["route", "route_stops_found", 2],
-		["clue", "clues_found", 4],
-		["orchard", "orchard_gates_found", 5],
-		["festival", "festival_tokens_found", 6]
-	]
-	for check in checks:
-		game.set("mission_index", check[2])
-		var pickup: Area3D = pickups[check[0]][0]
-		game.call("_on_pickup_entered", players[0], pickup, check[0])
-		if int(game.get(check[1])) != 1:
-			push_error("SMOKE TEST FAILED: %s collection did not update progress" % check[0])
+	var npc_animators: Array = game.get("pedestrian_animation_players")
+	if npc_animators.size() != 8:
+		push_error("SMOKE TEST FAILED: expected eight animated town pedestrians")
+		quit(1)
+		return
+	for animator in npc_animators:
+		if animator == null or animator.get_animation_list().is_empty():
+			push_error("SMOKE TEST FAILED: a town pedestrian has no usable animation")
 			quit(1)
 			return
 
-	print("SMOKE TEST PASSED: four characters, seven missions, traffic collisions, imported trees and all five objective collection paths.")
+	# Play the full seven-mission campaign through the same handlers used in-game.
+	var player: Node3D = players[0]
+	game.call("_on_mission_area_entered", player, 0)
+	if int(game.get("mission_index")) != 1 or int(game.get("campaign_points")) != 100:
+		push_error("SMOKE TEST FAILED: opening mission did not award its completion")
+		quit(1)
+		return
+
+	var campaign_steps := [
+		{"kind":"apple", "count":5, "counter":"apples_collected", "marker":1, "next":2},
+		{"kind":"route", "count":4, "counter":"route_stops_found", "marker":2, "next":3}
+	]
+	for step in campaign_steps:
+		var kind: String = step["kind"]
+		for pickup_index in range(step["count"]):
+			game.call("_on_pickup_entered", player, pickups[kind][pickup_index], kind)
+		if int(game.get(step["counter"])) != step["count"]:
+			push_error("SMOKE TEST FAILED: mission objective collection incomplete for " + kind)
+			quit(1)
+			return
+		game.call("_on_mission_area_entered", player, step["marker"])
+		if int(game.get("mission_index")) != step["next"]:
+			push_error("SMOKE TEST FAILED: campaign did not advance after " + kind)
+			quit(1)
+			return
+
+	if float(game.get("mission_time_remaining")) != 90.0:
+		push_error("SMOKE TEST FAILED: timed delivery did not start with 90 seconds")
+		quit(1)
+		return
+	game.call("_on_mission_area_entered", player, 3)
+	if int(game.get("mission_index")) != 4:
+		push_error("SMOKE TEST FAILED: timed delivery marker did not advance")
+		quit(1)
+		return
+
+	var later_steps := [
+		{"kind":"clue", "count":3, "counter":"clues_found", "marker":4, "next":5},
+		{"kind":"orchard", "count":3, "counter":"orchard_gates_found", "marker":5, "next":6},
+		{"kind":"festival", "count":3, "counter":"festival_tokens_found", "marker":6, "next":7}
+	]
+	for step in later_steps:
+		var kind: String = step["kind"]
+		for pickup_index in range(step["count"]):
+			game.call("_on_pickup_entered", player, pickups[kind][pickup_index], kind)
+		if int(game.get(step["counter"])) != step["count"]:
+			push_error("SMOKE TEST FAILED: mission objective collection incomplete for " + kind)
+			quit(1)
+			return
+		game.call("_on_mission_area_entered", player, step["marker"])
+		if int(game.get("mission_index")) != step["next"]:
+			push_error("SMOKE TEST FAILED: campaign did not advance after " + kind)
+			quit(1)
+			return
+
+	if not bool(game.get("campaign_complete")) or int(game.get("campaign_points")) != 700:
+		push_error("SMOKE TEST FAILED: final campaign completion/reward is incorrect")
+		quit(1)
+		return
+
+	print("SMOKE TEST PASSED: complete seven-mission campaign, 700-point rewards, all pickups, four animated friends, eight animated pedestrians, traffic collision bodies and imported trees.")
 	quit(0)

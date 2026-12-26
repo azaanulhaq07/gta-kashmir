@@ -35,6 +35,7 @@ var traffic_speeds: Array[float] = []
 var tree_instance_counter := 0
 var imported_tree_count := 0
 var player_animation_players: Array[AnimationPlayer] = []
+var pedestrian_animation_players: Array[AnimationPlayer] = []
 var animation_clock := 0.0
 var last_autosave_second := -1
 var apples_collected := 0
@@ -674,6 +675,7 @@ func _build_pedestrians() -> void:
 			leg.material_override = _material(Color(0.16, 0.18, 0.2))
 			person.add_child(leg)
 			npc_legs.append(leg)
+		var npc_animator: AnimationPlayer = null
 		var npc_scene: PackedScene = load(npc_model_paths[i % npc_model_paths.size()]) as PackedScene
 		if npc_scene != null:
 			var npc_model := npc_scene.instantiate() as Node3D
@@ -684,8 +686,10 @@ func _build_pedestrians() -> void:
 					if visual_child is MeshInstance3D:
 						visual_child.visible = false
 				person.add_child(npc_model)
-				_play_character_animation(_find_animation_player(npc_model), "idle")
+				npc_animator = _find_animation_player(npc_model)
+				_play_character_animation(npc_animator, "idle")
 		add_child(person)
+		pedestrian_animation_players.append(npc_animator)
 		pedestrian_arm_nodes.append(npc_arms)
 		pedestrian_leg_nodes.append(npc_legs)
 		pedestrians.append(person)
@@ -735,6 +739,8 @@ func _process(delta: float) -> void:
 	for i in range(pedestrians.size()):
 		var person := pedestrians[i]
 		var velocity := pedestrian_velocities[i]
+		if i < pedestrian_animation_players.size() and pedestrian_animation_players[i] != null:
+			_play_character_animation(pedestrian_animation_players[i], "walk")
 		person.position += velocity * delta
 		var patrol := pedestrian_patrol_bounds[i]
 		if person.position.x > patrol.y or person.position.x < patrol.x:
