@@ -94,6 +94,7 @@ func _build_world() -> void:
 	_make_box("Cross Street", Vector3(10, 0.03, 18), Vector3(120, 0.13, 8), Color(0.29, 0.29, 0.28))
 	_make_box("South Road", Vector3(18, 0.03, 68), Vector3(115, 0.13, 8), Color(0.29, 0.29, 0.28))
 	_make_bridge()
+	_make_river_lamps()
 
 	for i in range(12):
 		var z := -85.0 + float(i) * 15.0
@@ -148,6 +149,40 @@ func _make_building(pos: Vector3, size: Vector3, color: Color) -> void:
 	front.position = Vector3(0, -size.y * 0.08, size.z * 0.5 + 0.07)
 	body.add_child(front)
 
+	var glass_material := _material(Color(0.18, 0.34, 0.42))
+	for side in [-1.0, 1.0]:
+		var window := MeshInstance3D.new()
+		var window_mesh := BoxMesh.new()
+		window_mesh.size = Vector3(1.65, 1.35, 0.16)
+		window.mesh = window_mesh
+		window.position = Vector3(side * size.x * 0.27, 2.75 - size.y * 0.5, size.z * 0.5 + 0.18)
+		window.material_override = glass_material
+		body.add_child(window)
+
+	var door := MeshInstance3D.new()
+	var door_mesh := BoxMesh.new()
+	door_mesh.size = Vector3(1.25, 2.35, 0.18)
+	door.mesh = door_mesh
+	door.position = Vector3(0, 1.2 - size.y * 0.5, size.z * 0.5 + 0.2)
+	door.material_override = _material(Color(0.28, 0.16, 0.09))
+	body.add_child(door)
+
+	if size.y >= 8.0:
+		var balcony := MeshInstance3D.new()
+		var balcony_mesh := BoxMesh.new()
+		balcony_mesh.size = Vector3(size.x * 0.68, 0.18, 1.15)
+		balcony.mesh = balcony_mesh
+		balcony.position = Vector3(0, 3.4 - size.y * 0.5, size.z * 0.5 + 0.62)
+		balcony.material_override = _material(Color(0.48, 0.43, 0.35))
+		body.add_child(balcony)
+		var balcony_rail := MeshInstance3D.new()
+		var rail_mesh := BoxMesh.new()
+		rail_mesh.size = Vector3(size.x * 0.68, 0.55, 0.12)
+		balcony_rail.mesh = rail_mesh
+		balcony_rail.position = balcony.position + Vector3(0, 0.35, 0.5)
+		balcony_rail.material_override = _material(Color(0.34, 0.3, 0.25))
+		body.add_child(balcony_rail)
+
 func _make_tree(pos: Vector3) -> void:
 	var trunk := MeshInstance3D.new()
 	var trunk_mesh := CylinderMesh.new()
@@ -177,6 +212,45 @@ func _make_market_stalls() -> void:
 		var stall_pos := Vector3(-2.0 + float(i) * 5.0, 0, -4)
 		_make_box("Market Stall Counter", stall_pos + Vector3(0, 0.65, 0), Vector3(3.8, 1.3, 2.0), Color(0.48, 0.29, 0.16))
 		_make_box("Market Stall Canopy", stall_pos + Vector3(0, 2.0, 0), Vector3(4.2, 0.25, 2.5), [Color(0.68, 0.2, 0.16), Color(0.2, 0.42, 0.32), Color(0.78, 0.62, 0.25)][i % 3])
+
+	for i in range(3):
+		var crate := MeshInstance3D.new()
+		var crate_mesh := BoxMesh.new()
+		crate_mesh.size = Vector3(1.5, 0.8, 1.2)
+		crate.mesh = crate_mesh
+		crate.position = Vector3(2.0 + float(i) * 2.1, 0.5, 2.8)
+		crate.material_override = _material(Color(0.42, 0.27, 0.14))
+		add_child(crate)
+		for j in range(5):
+			var apple := MeshInstance3D.new()
+			var apple_mesh := SphereMesh.new()
+			apple_mesh.radius = 0.22
+			apple_mesh.height = 0.42
+			apple.mesh = apple_mesh
+			apple.position = crate.position + Vector3(-0.5 + float(j % 3) * 0.45, 0.5, -0.25 + float(j / 3) * 0.42)
+			apple.material_override = _material(Color(0.72, 0.16 + float(j % 2) * 0.25, 0.12))
+			add_child(apple)
+
+func _make_river_lamps() -> void:
+	for i in range(10):
+		var z := -82.0 + float(i) * 18.0
+		var pole := MeshInstance3D.new()
+		var pole_mesh := CylinderMesh.new()
+		pole_mesh.top_radius = 0.06
+		pole_mesh.bottom_radius = 0.1
+		pole_mesh.height = 4.5
+		pole.mesh = pole_mesh
+		pole.position = Vector3(-39, 2.25, z)
+		pole.material_override = _material(Color(0.18, 0.18, 0.17))
+		add_child(pole)
+		var lamp := MeshInstance3D.new()
+		var lamp_mesh := SphereMesh.new()
+		lamp_mesh.radius = 0.28
+		lamp_mesh.height = 0.5
+		lamp.mesh = lamp_mesh
+		lamp.position = Vector3(-39, 4.55, z)
+		lamp.material_override = _material(Color(1.0, 0.82, 0.48))
+		add_child(lamp)
 
 func _make_sign(pos: Vector3, words: String) -> void:
 	var sign := Label3D.new()
