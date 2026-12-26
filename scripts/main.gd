@@ -118,6 +118,21 @@ func _add_key_action(action: String, key: Key) -> void:
 func _build_world() -> void:
 	var world_env := WorldEnvironment.new()
 	var env := Environment.new()
+	var sky_material := ProceduralSkyMaterial.new()
+	sky_material.sky_top_color = Color(0.12, 0.28, 0.48)
+	sky_material.sky_horizon_color = Color(0.72, 0.79, 0.82)
+	sky_material.ground_bottom_color = Color(0.12, 0.17, 0.15)
+	sky_material.ground_horizon_color = Color(0.55, 0.61, 0.58)
+	var sky := Sky.new()
+	sky.sky_material = sky_material
+	env.background_mode = Environment.BG_SKY
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_energy = 0.85
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.fog_enabled = true
+	env.fog_light_color = Color(0.62, 0.72, 0.76)
+	env.fog_density = 0.0018
 	env.background_mode = Environment.BG_SKY
 	env.sky = Sky.new()
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
@@ -129,9 +144,12 @@ func _build_world() -> void:
 
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-48, -32, 0)
-	sun.light_energy = 1.2
+	sun.light_energy = 1.35
+	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = 150.0
 	add_child(sun)
 
+	_build_kashmir_landscape()
 	_make_box("Ground", Vector3(0, -0.6, 0), Vector3(230, 1, 230), Color(0.36, 0.48, 0.31))
 	_make_box("Jhelum River", Vector3(-65, -0.15, 0), Vector3(22, 0.25, 220), Color(0.12, 0.36, 0.49))
 	_make_box("River Road", Vector3(-45, 0.02, 0), Vector3(9, 0.12, 220), Color(0.24, 0.25, 0.25))
@@ -158,6 +176,55 @@ func _build_world() -> void:
 	_make_sign(Vector3(-42, 3.8, 34), "JHELUM RIVERFRONT")
 	_make_sign(Vector3(67, 3.8, 55), "APPLE ORCHARDS")
 	_make_box("Festival Square", Vector3(8, 0.08, 72), Vector3(38, 0.18, 24), Color(0.58, 0.48, 0.34))
+
+
+func _build_kashmir_landscape() -> void:
+	_add_mountain_range("North snow peaks", Vector3(0, -1, -132), 300.0, 54.0, 11, 58.0, true)
+	_add_mountain_range("West valley ridge", Vector3(-145, -1, 0), 250.0, 48.0, 9, 42.0, false)
+	_add_mountain_range("East valley ridge", Vector3(145, -1, 0), 250.0, 48.0, 9, 46.0, true)
+	_add_mountain_range("South distant ridge", Vector3(0, -1, 138), 290.0, 42.0, 10, 34.0, false)
+	_add_mountain_range("North foothills", Vector3(0, -1, -112), 270.0, 32.0, 14, 13.0, false)
+
+func _add_mountain_range(label: String, center: Vector3, span: float, depth: float, peaks: int, peak_height: float, snow: bool) -> void:
+	var vertices := PackedVector3Array()
+	var colors := PackedColorArray()
+	var indices := PackedInt32Array()
+	var half := span * 0.5
+	var step := span / float(peaks)
+	for i in range(peaks + 1):
+		var x := -half + float(i) * step
+		var h := peak_height * (0.58 + 0.42 * absf(sin(float(i) * 2.31 + 0.7)))
+		if i == 0 or i == peaks:
+			h *= 0.45
+		var wave := sin(float(i) * 1.73 + float(label.length())) * step * 0.16
+		var base := vertices.size()
+		vertices.append(Vector3(x, 0, depth * 0.5))
+		vertices.append(Vector3(x + wave, h, 0))
+		vertices.append(Vector3(x, 0, -depth * 0.5))
+		var shade := 0.78 + 0.18 * absf(sin(float(i) * 1.91))
+		colors.append(Color(0.20 * shade, 0.29 * shade, 0.27 * shade))
+		colors.append(Color(0.62, 0.69, 0.72) if snow else Color(0.34, 0.43, 0.39))
+		colors.append(Color(0.16, 0.25, 0.23))
+		if i > 0:
+			var a := base - 3
+			indices.append_array(PackedInt32Array([a, a + 1, a + 3, a + 1, a + 4, a + 3, a + 1, a + 2, a + 4, a + 2, a + 5, a + 4]))
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_COLOR] = colors
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var mountain_mesh := ArrayMesh.new()
+	mountain_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var mountain := MeshInstance3D.new()
+	mountain.name = label
+	mountain.mesh = mountain_mesh
+	mountain.position = center
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.roughness = 1.0
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mountain.material_override = mat
+	add_child(mountain)
 
 func _make_street_life() -> void:
 	# Lightweight visual details add depth without expensive collision bodies.
