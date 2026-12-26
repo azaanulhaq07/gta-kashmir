@@ -374,9 +374,22 @@ func _make_tree(pos: Vector3) -> void:
 	add_child(crown)
 
 func _make_bridge() -> void:
-	_make_box("Wooden Bridge Deck", Vector3(-65, 1.2, 0), Vector3(34, 1, 7), Color(0.39, 0.27, 0.17))
+	# Keep a simple collision deck for reliable mobile physics, but render the
+	# licensed bridge asset so the river crossing is not just stacked boxes.
+	var deck := _make_box("Bridge Deck Collision", Vector3(-65, 1.2, 0), Vector3(34, 1, 7), Color(0.39, 0.27, 0.17))
+	var deck_visual := deck.get_child(0) as MeshInstance3D
+	if deck_visual:
+		deck_visual.visible = false
+	var bridge_scene: PackedScene = load("res://assets/3d/structures/bridge.glb") as PackedScene
+	if bridge_scene != null:
+		var bridge_visual := bridge_scene.instantiate() as Node3D
+		if bridge_visual != null:
+			bridge_visual.name = "Imported River Bridge"
+			bridge_visual.position = Vector3(-65, 0.7, 0)
+			bridge_visual.scale = Vector3(1.0, 1.0, 1.0)
+			add_child(bridge_visual)
 	for side in [-1.0, 1.0]:
-		_make_box("Bridge Rail", Vector3(-65, 2.4, side * 3), Vector3(34, 1.2, 0.35), Color(0.28, 0.19, 0.13))
+		_make_decor_box("Bridge Rail Collision Visual", Vector3(-65, 2.4, side * 3), Vector3(34, 1.2, 0.35), Color(0.28, 0.19, 0.13))
 
 func _make_market_stalls() -> void:
 	var market_scene: PackedScene = load("res://assets/3d/shops/market_stalls.glb") as PackedScene
@@ -685,6 +698,17 @@ func _build_imported_buildings() -> void:
 			building.scale = Vector3(4.5, 4.5, 4.5)
 			building.rotation.y = float((i + asset_index) % 4) * PI * 0.5
 			add_child(building)
+			# The imported building meshes are visual-only GLBs. Add a lightweight
+			# collision footprint so players and vehicles cannot pass through them.
+			var building_collision := StaticBody3D.new()
+			building_collision.name = "Building Collision"
+			building_collision.position = placement[0] + Vector3(0, 3.5, 0)
+			var building_shape := CollisionShape3D.new()
+			var footprint := BoxShape3D.new()
+			footprint.size = Vector3(10.0, 7.0, 10.0)
+			building_shape.shape = footprint
+			building_collision.add_child(building_shape)
+			add_child(building_collision)
 
 func _build_vehicle() -> void:
 	vehicle = CharacterBody3D.new()
