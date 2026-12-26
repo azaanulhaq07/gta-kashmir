@@ -135,11 +135,7 @@ func _build_world() -> void:
 	_make_bridge()
 	_make_river_lamps()
 
-	for i in range(12):
-		var z := -85.0 + float(i) * 15.0
-		_make_building(Vector3(-30, 0, z), Vector3(12, 7 + float(i % 3), 10), Color(0.72, 0.61, 0.46))
-		_make_building(Vector3(-8, 0, z + 4), Vector3(13, 8 + float(i % 2), 11), Color(0.67, 0.56, 0.45))
-		_make_building(Vector3(22, 0, z - 3), Vector3(15, 6 + float(i % 4), 12), Color(0.76, 0.69, 0.56))
+	_build_imported_buildings()
 
 	for i in range(36):
 		var x := 48.0 + float(i % 6) * 10.0
@@ -383,6 +379,13 @@ func _make_bridge() -> void:
 		_make_box("Bridge Rail", Vector3(-65, 2.4, side * 3), Vector3(34, 1.2, 0.35), Color(0.28, 0.19, 0.13))
 
 func _make_market_stalls() -> void:
+	var market_scene: PackedScene = load("res://assets/3d/shops/market_stalls.glb") as PackedScene
+	if market_scene != null:
+		var market_visual := market_scene.instantiate() as Node3D
+		if market_visual != null:
+			market_visual.position = Vector3(-2.0, 0.0, -22.0)
+			market_visual.scale = Vector3(1.5, 1.5, 1.5)
+			add_child(market_visual)
 	for i in range(5):
 		var stall_pos := Vector3(-2.0 + float(i) * 5.0, 0, -4)
 		_make_box("Market Stall Counter", stall_pos + Vector3(0, 0.65, 0), Vector3(3.8, 1.3, 2.0), Color(0.48, 0.29, 0.16))
@@ -631,34 +634,57 @@ func _process(delta: float) -> void:
 			person.rotation.y = PI if velocity.x > 0 else 0.0
 
 func _build_traffic() -> void:
-	# Lightweight visual traffic adds life without expensive physics bodies.
+	# Reuse imported low-poly vehicle assets for town traffic.
 	var traffic_specs := [
-		[3.0, -72.0, 8.0, Color(0.22, 0.38, 0.62)],
-		[7.0, 18.0, -6.5, Color(0.72, 0.62, 0.24)],
-		[3.0, 62.0, 7.2, Color(0.25, 0.52, 0.38)],
-		[7.0, -42.0, -7.5, Color(0.58, 0.28, 0.22)]
+		[3.0, -72.0, 8.0, "car"],
+		[7.0, 18.0, -6.5, "taxi"],
+		[3.0, 62.0, 7.2, "taxi"],
+		[7.0, -42.0, -7.5, "car"]
 	]
 	for spec in traffic_specs:
-		var car := Node3D.new()
-		car.name = "Town Traffic Car"
-		car.position = Vector3(spec[0], 0.05, spec[1])
-		var body := MeshInstance3D.new()
-		var body_mesh := BoxMesh.new()
-		body_mesh.size = Vector3(1.75, 0.7, 3.2)
-		body.mesh = body_mesh
-		body.position.y = 0.72
-		body.material_override = _material(spec[3])
-		car.add_child(body)
-		var cabin := MeshInstance3D.new()
-		var cabin_mesh := BoxMesh.new()
-		cabin_mesh.size = Vector3(1.45, 0.65, 1.55)
-		cabin.mesh = cabin_mesh
-		cabin.position = Vector3(0, 1.35, -0.1)
-		cabin.material_override = _material(Color(0.2, 0.31, 0.37))
-		car.add_child(cabin)
-		add_child(car)
-		traffic_cars.append(car)
+		var traffic := Node3D.new()
+		traffic.name = "Town Traffic Vehicle"
+		traffic.position = Vector3(spec[0], 0.05, spec[1])
+		var asset_path := "res://assets/3d/vehicles/car.glb" if spec[3] == "car" else "res://assets/3d/vehicles/taxi.glb"
+		var packed: PackedScene = load(asset_path) as PackedScene
+		if packed != null:
+			var visual := packed.instantiate() as Node3D
+			if visual != null:
+				visual.scale = Vector3.ONE
+				if float(spec[2]) > 0.0:
+					visual.rotation.y = PI
+				traffic.add_child(visual)
+		add_child(traffic)
+		traffic_cars.append(traffic)
 		traffic_speeds.append(spec[2])
+
+func _build_imported_buildings() -> void:
+	# Real reusable GLB buildings replace the former box-only skyline.
+	var asset_paths := [
+		"res://assets/3d/shops/shop_simple.glb",
+		"res://assets/3d/shops/shop_corner.glb",
+		"res://assets/3d/houses/house_simple.glb",
+		"res://assets/3d/houses/house_two_storey.glb"
+	]
+	for i in range(12):
+		var z := -85.0 + float(i) * 15.0
+		var placements := [
+			[Vector3(-30, 0, z), i % 4],
+			[Vector3(-8, 0, z + 4), (i + 1) % 4],
+			[Vector3(22, 0, z - 3), (i + 2) % 4]
+		]
+		for placement in placements:
+			var asset_index: int = int(placement[1])
+			var packed: PackedScene = load(asset_paths[asset_index]) as PackedScene
+			if packed == null:
+				continue
+			var building := packed.instantiate() as Node3D
+			if building == null:
+				continue
+			building.position = placement[0]
+			building.scale = Vector3(4.5, 4.5, 4.5)
+			building.rotation.y = float((i + asset_index) % 4) * PI * 0.5
+			add_child(building)
 
 func _build_vehicle() -> void:
 	vehicle = CharacterBody3D.new()
@@ -759,6 +785,17 @@ func _build_vehicle() -> void:
 	collision.shape = shape
 	collision.position.y = 0.78
 	vehicle.add_child(collision)
+	# Use the imported CC0 hatchback model for the player vehicle visual.
+	for child in vehicle.get_children():
+		if child is MeshInstance3D:
+			child.visible = false
+	var car_scene: PackedScene = load("res://assets/3d/vehicles/car.glb") as PackedScene
+	if car_scene != null:
+		var car_visual := car_scene.instantiate() as Node3D
+		if car_visual != null:
+			car_visual.name = "Imported Hatchback Model"
+			car_visual.scale = Vector3.ONE
+			vehicle.add_child(car_visual)
 	add_child(vehicle)
 
 func _build_mission_markers() -> void:
