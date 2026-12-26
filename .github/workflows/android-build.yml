@@ -44,6 +44,8 @@ jobs:
         run: |
           mkdir -p build
           godot --headless --path . --export-debug "Android" build/gta-kashmir-debug.apk
+          test -s build/gta-kashmir-debug.apk
+          ls -lh build/gta-kashmir-debug.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4

@@ -1,21 +1,23 @@
 # GTA Kashmir — Sopore
 
-An Android-first, compact 3D open-world adventure set in a stylized interpretation of Sopore.
+An Android-first, compact 3D open-world adventure set in a stylized interpretation of Sopore, Kashmir.
 
-## Current project status
-This is an early playable prototype, not a finished commercial-quality open-world game. The Android debug export pipeline is working; real-device testing is still required.
+## Verified build status
+The GitHub Actions Android debug pipeline validates/imports the Godot 4.3 project, runs a headless gameplay smoke test, exports a debug APK and uploads it as an artifact. CI success is not a substitute for physical-device testing.
 
-## Implemented prototype systems
-- Four switchable friends with basic procedural limb movement.
-- Walk, sprint, camera-relative touchscreen movement and third-person camera.
-- One drivable player car plus lightweight moving town traffic.
-- Procedural Sopore-inspired town, market, Jhelum riverfront, bridge and apple-orchard outskirts.
-- Seven campaign mission frameworks with collection/checkpoint objectives and a timed delivery.
-- On-screen mission objective progress and mobile controls.
-- Android debug APK export through GitHub Actions.
+## Implemented prototype gameplay
+- Four switchable friends with distinct jacket colors and basic procedural limb movement.
+- Third-person camera, camera-relative walking, sprinting, touchscreen movement and camera-look gestures.
+- Enter/exit and drive a player hatchback; lightweight moving traffic.
+- Procedural Sopore-inspired district with market, Jhelum riverfront, bridge, orchard, festival square, buildings, stalls, street furniture and pedestrians.
+- Seven connected campaign objectives: riverfront reunion, mandi collection, town checkpoints, timed delivery, river clues, orchard gates and festival challenge.
+- Objective guidance, progress HUD, mission rewards/points, pause menu, map/objective summary and sound toggle.
+- Local save/load for campaign position, character, vehicle, objective counters, delivery timer, points and sound setting.
+- Restart campaign confirmation and local progress reset.
+- Original synthesized UI chimes.
 
-## Remaining production work
-Custom character/vehicle/environment assets, authored animations, sound and music, richer NPC and traffic behaviour, mission scripting and polish, performance profiling, release signing, and testing on multiple real Android devices.
+## Current limitations — not a finished commercial game
+The world, characters and vehicles are still made from procedural primitive geometry. There are no authored high-detail character/vehicle models, professional animation rigs, full voiced story/cutscenes, rich NPC schedules, advanced traffic/pathfinding, multiplayer, or production soundtrack. Visual quality and gameplay need physical Android testing and further art/gameplay production.
 
-## Target
-Android first. Keep the install download below 300 MB if practical; final size must be measured from an actual release build. Godot 4.3 / GL Compatibility is used for broad mobile compatibility.
+## Android target
+Landscape orientation, Godot 4.3 GL Compatibility renderer. The project aims to stay below a 300 MB download, but final release size, frame rate, thermal behaviour and touch usability must be measured on real devices. The current workflow creates a debug build, not a Play Store-signed release.

@@ -35,6 +35,10 @@ var pause_overlay: PanelContainer
 var map_label: Label
 var audio_player: AudioStreamPlayer
 var game_paused := false
+var audio_muted := false
+var campaign_points := 0
+var pickups_by_kind := {"apple": [], "clue": [], "route": [], "orchard": [], "festival": []}
+var reset_dialog: ConfirmationDialog
 var save_path := "user://gta_kashmir_save.cfg"
 var sprint_held := false
 var touch_inputs := {"up": false, "down": false, "left": false, "right": false}
@@ -605,6 +609,8 @@ func _make_pickup(label_text: String, pos: Vector3, color: Color, kind: String) 
 	pickup.add_child(collision)
 	pickup.body_entered.connect(_on_pickup_entered.bind(pickup, kind))
 	add_child(pickup)
+	if pickups_by_kind.has(kind):
+		pickups_by_kind[kind].append(pickup)
 
 func _on_pickup_entered(body: Node3D, pickup: Area3D, kind: String) -> void:
 	if body != players[active_player] and body != vehicle:
@@ -759,10 +765,25 @@ func _build_hud() -> void:
 	map_button.text = "MAP & OBJECTIVES"
 	map_button.pressed.connect(_show_map)
 	pause_column.add_child(map_button)
+	var audio_button := Button.new()
+	audio_button.text = "TOGGLE SOUND"
+	audio_button.pressed.connect(_toggle_audio)
+	pause_column.add_child(audio_button)
+	var restart_button := Button.new()
+	restart_button.text = "RESTART CAMPAIGN"
+	restart_button.pressed.connect(_confirm_restart)
+	pause_column.add_child(restart_button)
 	var close_button := Button.new()
 	close_button.text = "CLOSE"
 	close_button.pressed.connect(_toggle_pause)
 	pause_column.add_child(close_button)
+	reset_dialog = ConfirmationDialog.new()
+	reset_dialog.title = "Restart campaign?"
+	reset_dialog.dialog_text = "This resets all seven missions and saved progress on this device."
+	reset_dialog.ok_button_text = "RESTART"
+	reset_dialog.process_mode = Node.PROCESS_MODE_ALWAYS
+	reset_dialog.confirmed.connect(_reset_campaign)
+	root.add_child(reset_dialog)
 
 func _add_hold_button(parent: Control, caption: String, offset: Vector2, direction: String) -> void:
 	var button := Button.new()
@@ -898,6 +919,7 @@ func _on_mission_area_entered(body: Node3D, marker_index: int) -> void:
 		hint_label.text = "Collect all three festival ribbons first (%d/3)." % festival_tokens_found
 		return
 	mission_complete = true
+	campaign_points += 100
 	_play_chime(990.0)
 	var completed_marker := get_node_or_null("MissionMarker_%02d" % mission_index)
 	if completed_marker:
@@ -925,7 +947,7 @@ func _build_audio() -> void:
 	add_child(audio_player)
 
 func _play_chime(frequency: float = 660.0) -> void:
-	if audio_player == null:
+	if audio_player == null or audio_muted:
 		return
 	var wav := AudioStreamWAV.new()
 	wav.format = AudioStreamWAV.FORMAT_16_BITS
@@ -958,25 +980,84 @@ func _toggle_pause() -> void:
 	pause_overlay.visible = game_paused
 	get_tree().paused = game_paused
 
+func _toggle_audio() -> void:
+	audio_muted = not audio_muted
+	audio_player.volume_db = -80.0 if audio_muted else -9.0
+	hint_label.text = "Sound muted." if audio_muted else "Sound enabled."
+
+func _confirm_restart() -> void:
+	reset_dialog.popup_centered()
+
+func _reset_campaign() -> void:
+	get_tree().paused = false
+	game_paused = false
+	pause_overlay.visible = false
+	mission_index = 0
+	mission_complete = false
+	campaign_complete = false
+	mission_time_remaining = 0.0
+	last_timer_display = -1
+	apples_collected = 0
+	clues_found = 0
+	route_stops_found = 0
+	orchard_gates_found = 0
+	festival_tokens_found = 0
+	campaign_points = 0
+	driving = false
+	vehicle_speed = 0.0
+	vehicle.global_position = Vector3(5, 0.05, 10)
+	vehicle.velocity = Vector3.ZERO
+	for i in range(players.size()):
+		players[i].global_position = Vector3(-3.0 + float(i) * 2.0, 0.05, 8.0)
+		players[i].velocity = Vector3.ZERO
+		players[i].visible = i == 0
+	active_player = 0
+	for kind in pickups_by_kind:
+		for pickup in pickups_by_kind[kind]:
+			if is_instance_valid(pickup):
+				pickup.queue_free()
+			pickups_by_kind[kind].clear()
+	_build_mission_pickups()
+	for i in range(mission_positions.size()):
+		var marker := get_node_or_null("MissionMarker_%02d" % i)
+		if marker:
+			marker.visible = i == 0
+	camera_pivot.global_position = players[0].global_position
+	var config := ConfigFile.new()
+	config.save(save_path)
+	hint_label.text = "Fresh campaign started. Meet your friends at the riverfront."
+	_update_hud()
+
 func _show_map() -> void:
 	if campaign_complete:
 		hint_label.text = "Explore Jhelum riverfront, Sopore market, apple mandi and orchard outskirts."
 	else:
 		hint_label.text = "Map: %s. Objective: %s" % [_zone_name(mission_positions[mission_index]), mission_objectives[mission_index]]
 
-func _save_progress() -> void:
+func _save_progress(show_feedback: bool = true) -> void:
 	var config := ConfigFile.new()
 	config.set_value("campaign", "mission_index", mission_index)
 	config.set_value("campaign", "campaign_complete", campaign_complete)
+	config.set_value("campaign", "points", campaign_points)
+	config.set_value("campaign", "mission_time_remaining", mission_time_remaining)
+	config.set_value("progress", "apples", apples_collected)
+	config.set_value("progress", "clues", clues_found)
+	config.set_value("progress", "routes", route_stops_found)
+	config.set_value("progress", "orchard", orchard_gates_found)
+	config.set_value("progress", "festival", festival_tokens_found)
+	config.set_value("settings", "audio_muted", audio_muted)
 	config.set_value("player", "active_character", active_player)
 	config.set_value("player", "position", players[active_player].global_position)
 	config.set_value("vehicle", "position", vehicle.global_position)
 	var error := config.save(save_path)
 	if error == OK:
-		hint_label.text = "Progress saved on this device."
-		_play_chime(880.0)
+		if show_feedback and hint_label:
+			hint_label.text = "Progress saved on this device."
+		if show_feedback and not audio_muted:
+			_play_chime(880.0)
 	else:
-		hint_label.text = "Save failed (%d)." % error
+		if show_feedback and hint_label:
+			hint_label.text = "Save failed (%d)." % error
 
 func _load_progress() -> void:
 	var config := ConfigFile.new()
@@ -984,6 +1065,16 @@ func _load_progress() -> void:
 		return
 	mission_index = clampi(int(config.get_value("campaign", "mission_index", 0)), 0, mission_names.size() - 1)
 	campaign_complete = bool(config.get_value("campaign", "campaign_complete", false))
+	campaign_points = maxi(0, int(config.get_value("campaign", "points", 0)))
+	mission_time_remaining = maxf(0.0, float(config.get_value("campaign", "mission_time_remaining", 90.0 if mission_index == 3 else 0.0)))
+	apples_collected = clampi(int(config.get_value("progress", "apples", 0)), 0, 5)
+	clues_found = clampi(int(config.get_value("progress", "clues", 0)), 0, 3)
+	route_stops_found = clampi(int(config.get_value("progress", "routes", 0)), 0, 4)
+	orchard_gates_found = clampi(int(config.get_value("progress", "orchard", 0)), 0, 3)
+	festival_tokens_found = clampi(int(config.get_value("progress", "festival", 0)), 0, 3)
+	audio_muted = bool(config.get_value("settings", "audio_muted", false))
+	if audio_player:
+		audio_player.volume_db = -80.0 if audio_muted else -9.0
 	active_player = clampi(int(config.get_value("player", "active_character", 0)), 0, players.size() - 1)
 	var saved_position: Variant = config.get_value("player", "position", players[active_player].global_position)
 	if saved_position is Vector3:
@@ -997,19 +1088,26 @@ func _load_progress() -> void:
 		var marker := get_node_or_null("MissionMarker_%02d" % i)
 		if marker:
 			marker.visible = not campaign_complete and i == mission_index
-	if mission_index == 3:
+	if mission_index == 3 and mission_time_remaining <= 0.0:
 		mission_time_remaining = 90.0
+	var collected_by_kind := {"apple": apples_collected, "clue": clues_found, "route": route_stops_found, "orchard": orchard_gates_found, "festival": festival_tokens_found}
+	for kind in collected_by_kind:
+		var collected: int = collected_by_kind[kind]
+		var entries: Array = pickups_by_kind[kind]
+		for i in range(mini(collected, entries.size())):
+			if is_instance_valid(entries[i]):
+				entries[i].queue_free()
 
 func _exit_tree() -> void:
 	if not players.is_empty() and vehicle != null:
-		_save_progress()
+		_save_progress(false)
 
 func _show_help() -> void:
 	hint_label.text = "Use the left controls to walk. SWITCH changes friend. Reach the gold marker."
 
 func _update_hud() -> void:
 	if hud_label:
-		hud_label.text = "GTA KASHMIR  |  " + players[active_player].name
+		hud_label.text = "GTA KASHMIR  |  " + players[active_player].name + "  |  POINTS " + str(campaign_points)
 	if mission_label:
 		if campaign_complete:
 			mission_label.text = "CAMPAIGN COMPLETE\nExplore Sopore in free roam."

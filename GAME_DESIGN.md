@@ -1,32 +1,38 @@
 # Game Design — GTA Kashmir: Sopore
 
-## Scope
-A compact open-world game, not a GTA V-scale production. The world is designed as a dense playable district with connected outskirts rather than a huge empty map.
+## Product direction
+A compact Android-first open-world adventure set in a stylized, recognizable Sopore district. The goal is a dense, connected playable area rather than a huge empty map. Gameplay focuses on exploration, teamwork, driving, collection and timed arcade challenges.
 
 ## World zones
-1. Sopore town centre: market lanes, shops, tea stalls and a central hangout.
-2. Jhelum riverfront: promenade, bridges and riverside roads.
-3. Apple mandi: loading yards, delivery routes and side activities.
-4. Orchard outskirts: winding roads, small settlements and scenic viewpoints.
+1. **Sopore town centre:** market lanes, shopfronts, tea-stall-style counters, street furniture and festival square.
+2. **Jhelum riverfront:** promenade, lamps, benches, bridge and riverside road.
+3. **Apple mandi:** market stalls, crates and delivery routes.
+4. **Orchard outskirts:** rows of trees, apples, outer roads and viewpoint routes.
 
 ## Playable cast
-Four same-age friends. Two are brothers; the other two are close friends. The player can switch between all four. Character abilities will be useful for exploration and puzzle-like mission objectives, not realistic combat.
+Four same-age friends: two brothers and two close friends. All four can be selected. Current prototype uses distinct clothing colors and simple procedural limb movement; final production needs authored character models, rigs, facial details and animations.
 
-## Campaign outline
-1. **Back in Sopore** — reunite the group and explore the riverfront.
-2. **Mandi Mayhem** — help a trader recover a mixed-up shipment before the market closes.
-3. **Four Routes, One Plan** — visit four checkpoints around Sopore and use character switching to keep the team moving.
-4. **The Midnight Delivery** — an arcade-style timed delivery across the town.
-5. **Signal by the River** — follow a trail of clues to locate a lost keepsake.
-6. **Orchard Switchback** — pass through three orchard route gates before reaching the viewpoint.
-7. **The Sopore Showdown** — collect three festival ribbons around the square to complete the team challenge.
+## Seven-mission campaign
+1. **Back in Sopore** — reunite at the Jhelum riverfront.
+2. **Mandi Mayhem** — recover five misplaced apple shipments.
+3. **Four Routes, One Plan** — visit four town checkpoints.
+4. **The Midnight Delivery** — complete an arcade-style timed delivery.
+5. **Signal by the River** — locate three clues along the promenade.
+6. **Orchard Switchback** — pass three orchard route gates.
+7. **The Sopore Showdown** — collect three festival ribbons and finish the team challenge.
 
-## Prototype systems now implemented
-- Third-person movement, camera-relative touch controls, sprinting and character switching.
-- Simple procedural limb swing while moving.
-- One drivable car and four lightweight moving traffic cars.
-- HUD progress for collection, checkpoint and timed objectives.
-- World boundaries to keep play inside the authored district.
+Completing a mission awards 100 points. Mission progress, collected objective counts, timer, active friend, player/car positions and audio setting are saved locally. Players can pause, inspect the current objective, save manually, toggle sound or confirm a campaign restart.
 
-## Visual target
-Stylized 3D with readable silhouettes, warm lighting, recognizable Kashmiri architectural cues, optimized geometry and compressed textures. The current world and characters are procedural blockout assets; custom models, authored animation, audio, richer traffic/NPC behaviour, polish and real-device profiling remain production tasks. Aim for a small Android download; final size must be measured from actual release builds.
+## Controls
+- Touch directional buttons to move.
+- Drag the right side of the screen to rotate the camera.
+- RUN sprints.
+- SWITCH changes the active friend.
+- DRIVE enters/exits the nearby red hatchback.
+- Pause opens save, map/objectives, sound and restart options.
+
+## Current implementation vs production target
+The current build is a functional procedural prototype: primitive-mesh town, basic player movement, simple traffic/pedestrian motion, collection/checkpoint missions, a timer, HUD and local persistence. It is not yet a polished GTA-scale game. High-detail environment/character/vehicle art, authored animation, robust collision and navigation, richer NPC interaction, full narrative/cutscenes, music/ambience, performance profiling, release signing and physical-device testing remain.
+
+## Android constraints
+Use Godot 4.3 with the GL Compatibility renderer and landscape layout. Keep the eventual install download under 300 MB if practical. The debug artifact size is not the installed APK size; measure a release export on target phones before claiming the size target.
