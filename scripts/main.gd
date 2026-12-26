@@ -32,6 +32,8 @@ var player_arm_nodes: Array = []
 var player_leg_nodes: Array = []
 var traffic_cars: Array[Node3D] = []
 var traffic_speeds: Array[float] = []
+var tree_instance_counter := 0
+var imported_tree_count := 0
 var animation_clock := 0.0
 var last_autosave_second := -1
 var apples_collected := 0
@@ -356,6 +358,21 @@ func _make_orchard_rows() -> void:
 				add_child(apple)
 
 func _make_tree(pos: Vector3) -> void:
+	# Mix the supplied CC0 woodland model into the orchard and town tree line.
+	# Keep procedural trees as a fallback and as a low-cost visual variation.
+	tree_instance_counter += 1
+	if tree_instance_counter % 6 == 0:
+		var tree_scene: PackedScene = load("res://assets/3d/vegetation/woodland_trees.glb") as PackedScene
+		if tree_scene != null:
+			var imported_tree := tree_scene.instantiate() as Node3D
+			if imported_tree != null:
+				imported_tree.name = "Imported Woodland Tree"
+				imported_tree.position = pos
+				imported_tree.scale = Vector3(0.7, 0.7, 0.7)
+				imported_tree.rotation.y = float(tree_instance_counter % 4) * PI * 0.5
+				add_child(imported_tree)
+				imported_tree_count += 1
+				return
 	var trunk := MeshInstance3D.new()
 	var trunk_mesh := CylinderMesh.new()
 	trunk_mesh.top_radius = 0.22
@@ -638,13 +655,6 @@ func _process(delta: float) -> void:
 		for wheel in imported_vehicle_wheels:
 			if is_instance_valid(wheel):
 				wheel.rotation.x += vehicle_speed * delta * 1.8
-	for i in range(traffic_cars.size()):
-		var car := traffic_cars[i]
-		car.position.z += traffic_speeds[i] * delta
-		if car.position.z > 92.0:
-			car.position.z = -92.0
-		elif car.position.z < -92.0:
-			car.position.z = 92.0
 	for i in range(pedestrians.size()):
 		var person := pedestrians[i]
 		var velocity := pedestrian_velocities[i]
@@ -655,7 +665,7 @@ func _process(delta: float) -> void:
 			person.rotation.y = PI if velocity.x > 0 else 0.0
 
 func _build_traffic() -> void:
-	# Reuse imported low-poly vehicle assets for town traffic.
+	# Moving physics bodies make traffic part of the road space, not just scenery.
 	var traffic_specs := [
 		[3.0, -72.0, 8.0, "car"],
 		[7.0, 18.0, -6.5, "taxi"],
@@ -663,17 +673,24 @@ func _build_traffic() -> void:
 		[7.0, -42.0, -7.5, "car"]
 	]
 	for spec in traffic_specs:
-		var traffic := Node3D.new()
+		var traffic := AnimatableBody3D.new()
 		traffic.name = "Town Traffic Vehicle"
+		traffic.sync_to_physics = true
 		traffic.position = Vector3(spec[0], 0.05, spec[1])
+		if float(spec[2]) > 0.0:
+			traffic.rotation.y = PI
+		var collision := CollisionShape3D.new()
+		var shape := BoxShape3D.new()
+		shape.size = Vector3(1.9, 1.25, 3.8)
+		collision.shape = shape
+		collision.position.y = 0.72
+		traffic.add_child(collision)
 		var asset_path := "res://assets/3d/vehicles/car.glb" if spec[3] == "car" else "res://assets/3d/vehicles/taxi.glb"
 		var packed: PackedScene = load(asset_path) as PackedScene
 		if packed != null:
 			var visual := packed.instantiate() as Node3D
 			if visual != null:
 				visual.scale = Vector3.ONE
-				if float(spec[2]) > 0.0:
-					visual.rotation.y = PI
 				traffic.add_child(visual)
 		add_child(traffic)
 		traffic_cars.append(traffic)
@@ -1189,6 +1206,13 @@ func _talk_to_nearest_pedestrian() -> void:
 func _physics_process(delta: float) -> void:
 	if players.is_empty():
 		return
+	for i in range(traffic_cars.size()):
+		var traffic := traffic_cars[i]
+		traffic.position.z += traffic_speeds[i] * delta
+		if traffic.position.z > 92.0:
+			traffic.position.z = -92.0
+		elif traffic.position.z < -92.0:
+			traffic.position.z = 92.0
 	if mission_index == 3 and not campaign_complete:
 		mission_time_remaining = maxf(0.0, mission_time_remaining - delta)
 		var seconds_left := ceili(mission_time_remaining)
