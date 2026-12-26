@@ -32,7 +32,7 @@ Completing a mission awards 100 points. Mission progress, collected objective co
 - Pause opens save, map/objectives, sound and restart options.
 
 ## Current implementation vs production target
-The current build is a functional procedural prototype: primitive-mesh town, basic player movement, animated pickups and vehicle wheels, bounded pedestrian patrols, simple traffic, collection/checkpoint missions, a timer, HUD and local persistence. It is not yet a polished GTA-scale game. High-detail environment/character/vehicle art, authored animation, robust collision and navigation, richer NPC interaction, full narrative/cutscenes, music/ambience, performance profiling, release signing and physical-device testing remain.
+The current build is a functional procedural prototype: primitive-mesh town, basic player movement, animated pickups and vehicle wheels, bounded pedestrian patrols, simple traffic, collection/checkpoint missions, a timer, HUD and local persistence. It is not yet a polished GTA-scale game. High-detail authored environment/character/vehicle art, professional animation, robust collision and navigation, richer NPC interaction, full narrative/cutscenes, professional music/ambience, performance profiling, release signing and physical-device testing remain.
 
 ## Android constraints
 Use Godot 4.3 with the GL Compatibility renderer and landscape layout. Keep the eventual install download under 300 MB if practical. The debug artifact size is not the installed APK size; measure a release export on target phones before claiming the size target.

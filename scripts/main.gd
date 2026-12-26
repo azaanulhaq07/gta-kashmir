@@ -148,6 +148,8 @@ func _build_world() -> void:
 
 	_make_market_stalls()
 	_make_street_details()
+	_make_road_markings()
+	_make_neighbourhood_details()
 	_make_orchard_rows()
 	_make_street_life()
 	_make_sign(Vector3(4, 3.8, -12), "SOPORE MARKET")
@@ -265,6 +267,68 @@ func _make_building(pos: Vector3, size: Vector3, color: Color) -> void:
 		balcony_rail.position = balcony.position + Vector3(0, 0.35, 0.5)
 		balcony_rail.material_override = _material(Color(0.34, 0.3, 0.25))
 		body.add_child(balcony_rail)
+
+	# A readable shop sign and striped canopy make each frontage feel occupied.
+	var shop_names := ["KASHMIR GENERAL STORE", "SOPORE FRUIT HOUSE", "RIVER VIEW CAFE", "HANDLOOM & CRAFT", "FRESH PRODUCE", "TEA CORNER"]
+	var shop_sign := Label3D.new()
+	shop_sign.text = shop_names[abs(int(pos.z * 10.0) + int(pos.x * 3.0)) % shop_names.size()]
+	shop_sign.position = Vector3(0, size.y * 0.5 - 1.0, size.z * 0.5 + 0.24)
+	shop_sign.font_size = 18
+	shop_sign.outline_size = 5
+	shop_sign.modulate = Color(1.0, 0.88, 0.62)
+	body.add_child(shop_sign)
+	var canopy := MeshInstance3D.new()
+	var canopy_mesh := BoxMesh.new()
+	canopy_mesh.size = Vector3(size.x * 0.82, 0.22, 1.35)
+	canopy.mesh = canopy_mesh
+	canopy.position = Vector3(0, 2.0 - size.y * 0.5, size.z * 0.5 + 0.78)
+	canopy.material_override = _material(Color(0.55, 0.2 + float(abs(int(pos.z)) % 3) * 0.08, 0.14))
+	body.add_child(canopy)
+	# Roof parapets add a distinct skyline to the market blocks.
+	for edge in [-1.0, 1.0]:
+		var parapet := MeshInstance3D.new()
+		var parapet_mesh := BoxMesh.new()
+		parapet_mesh.size = Vector3(size.x + 0.35, 0.72, 0.2)
+		parapet.mesh = parapet_mesh
+		parapet.position = Vector3(0, size.y * 0.5 + 0.48, edge * (size.z * 0.5))
+		parapet.material_override = _material(color.darkened(0.18))
+		body.add_child(parapet)
+
+func _make_road_markings() -> void:
+	# Crosswalks, lane edges and pedestrian refuge islands make the street grid legible.
+	for crossing_z in [18.0, 68.0]:
+		for stripe in range(7):
+			_make_decor_box("Crosswalk stripe", Vector3(-8.0 + float(stripe) * 4.1, 0.14, crossing_z), Vector3(1.9, 0.035, 0.72), Color(0.83, 0.82, 0.74))
+	for i in range(16):
+		var z := -86.0 + float(i) * 11.2
+		_make_decor_box("Market lane dash", Vector3(5.0, 0.145, z), Vector3(0.16, 0.035, 3.8), Color(0.92, 0.82, 0.58))
+		_make_decor_box("River road edge", Vector3(-40.2, 0.14, z), Vector3(0.12, 0.03, 4.0), Color(0.78, 0.76, 0.67))
+		_make_decor_box("Market road edge", Vector3(10.1, 0.14, z), Vector3(0.12, 0.03, 4.0), Color(0.78, 0.76, 0.67))
+	for side in [-1.0, 1.0]:
+		_make_decor_box("Raised sidewalk", Vector3(-34.0, 0.12, 0.0), Vector3(2.2, 0.2, 208.0), Color(0.48, 0.46, 0.4))
+		_make_decor_box("Market sidewalk", Vector3(15.0, 0.12, side * 48.0), Vector3(3.0, 0.2, 54.0), Color(0.5, 0.47, 0.4))
+
+func _make_neighbourhood_details() -> void:
+	# Small street-level objects give the market and riverfront more scale.
+	for i in range(8):
+		var z := -70.0 + float(i) * 19.0
+		var bin := MeshInstance3D.new()
+		var bin_mesh := CylinderMesh.new()
+		bin_mesh.top_radius = 0.38
+		bin_mesh.bottom_radius = 0.32
+		bin_mesh.height = 0.9
+		bin.mesh = bin_mesh
+		bin.position = Vector3(18.0, 0.55, z)
+		bin.material_override = _material(Color(0.24, 0.32, 0.29))
+		add_child(bin)
+		_make_decor_box("Street bench seat", Vector3(-28.0, 0.65, z + 5.0), Vector3(2.5, 0.16, 0.62), Color(0.38, 0.24, 0.14))
+		for leg_x in [-1.0, 1.0]:
+			_make_decor_box("Street bench support", Vector3(-28.0 + leg_x * 0.9, 0.36, z + 5.0), Vector3(0.12, 0.58, 0.5), Color(0.18, 0.18, 0.17))
+	for i in range(5):
+		var z := -60.0 + float(i) * 28.0
+		_make_decor_box("River railing top", Vector3(-31.5, 1.35, z), Vector3(0.18, 0.18, 24.0), Color(0.25, 0.27, 0.26))
+		for post in range(9):
+			_make_decor_box("River railing post", Vector3(-31.5, 0.72, z - 11.0 + float(post) * 2.75), Vector3(0.14, 1.35, 0.14), Color(0.28, 0.29, 0.27))
 
 func _make_street_details() -> void:
 	for i in range(12):
@@ -639,6 +703,43 @@ func _build_vehicle() -> void:
 	rear_bumper.position = Vector3(0, 0.48, 1.88)
 	rear_bumper.material_override = _material(Color(0.12, 0.13, 0.14))
 	vehicle.add_child(rear_bumper)
+	# Door seams, side windows, mirrors and plates help the hatchback read as a car.
+	for side in [-1.0, 1.0]:
+		var side_glass := MeshInstance3D.new()
+		var side_glass_mesh := BoxMesh.new()
+		side_glass_mesh.size = Vector3(0.08, 0.42, 1.28)
+		side_glass.mesh = side_glass_mesh
+		side_glass.position = Vector3(side * 0.84, 1.48, -0.12)
+		side_glass.material_override = _material(Color(0.12, 0.23, 0.3))
+		vehicle.add_child(side_glass)
+		var mirror := MeshInstance3D.new()
+		var mirror_mesh := BoxMesh.new()
+		mirror_mesh.size = Vector3(0.22, 0.16, 0.3)
+		mirror.mesh = mirror_mesh
+		mirror.position = Vector3(side * 1.08, 1.35, -0.72)
+		mirror.material_override = _material(Color(0.16, 0.17, 0.18))
+		vehicle.add_child(mirror)
+		var door_seam := MeshInstance3D.new()
+		var seam_mesh := BoxMesh.new()
+		seam_mesh.size = Vector3(0.035, 0.48, 1.05)
+		door_seam.mesh = seam_mesh
+		door_seam.position = Vector3(side * 1.005, 0.86, 0.12)
+		door_seam.material_override = _material(Color(0.34, 0.08, 0.06))
+		vehicle.add_child(door_seam)
+	var grille := MeshInstance3D.new()
+	var grille_mesh := BoxMesh.new()
+	grille_mesh.size = Vector3(0.72, 0.2, 0.06)
+	grille.mesh = grille_mesh
+	grille.position = Vector3(0, 0.7, -1.91)
+	grille.material_override = _material(Color(0.08, 0.09, 0.1))
+	vehicle.add_child(grille)
+	var number_plate := MeshInstance3D.new()
+	var plate_mesh := BoxMesh.new()
+	plate_mesh.size = Vector3(0.72, 0.18, 0.045)
+	number_plate.mesh = plate_mesh
+	number_plate.position = Vector3(0, 0.48, -1.93)
+	number_plate.material_override = _material(Color(0.86, 0.84, 0.72))
+	vehicle.add_child(number_plate)
 	for side in [-1.0, 1.0]:
 		var headlight := MeshInstance3D.new()
 		var light_mesh := BoxMesh.new()

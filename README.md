@@ -11,7 +11,7 @@ The GitHub Actions Android debug pipeline validates/imports the Godot 4.3 projec
 - Rotating/bobbing mission pickups, animated vehicle wheels and a live speed readout.
 - Third-person camera, camera-relative walking, sprinting, touchscreen movement and camera-look gestures.
 - Enter/exit and drive a player hatchback; lightweight moving traffic.
-- Procedural Sopore-inspired district with market, Jhelum riverfront, bridge, orchard, festival square, buildings, stalls, street furniture and pedestrians.
+- Procedural Sopore-inspired district with market, Jhelum riverfront, bridge, orchard, festival square, shopfront signage, roof parapets, crosswalks, lane markings, river railings, buildings, stalls, street furniture and pedestrians.
 - Seven connected campaign objectives: riverfront reunion, mandi collection, town checkpoints, timed delivery, river clues, orchard gates and festival challenge.
 - Objective guidance, progress HUD, mission rewards/points, pause menu, map/objective summary and sound toggle.
 - Local save/load for campaign position, character, vehicle, objective counters, delivery timer, points and sound setting.
