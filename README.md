@@ -7,6 +7,8 @@ The GitHub Actions Android debug pipeline validates/imports the Godot 4.3 projec
 
 ## Implemented prototype gameplay
 - Four switchable friends with distinct jacket colors and basic procedural limb movement.
+- Bounded pedestrian patrol routes with animated limbs and nearby conversations.
+- Rotating/bobbing mission pickups, animated vehicle wheels and a live speed readout.
 - Third-person camera, camera-relative walking, sprinting, touchscreen movement and camera-look gestures.
 - Enter/exit and drive a player hatchback; lightweight moving traffic.
 - Procedural Sopore-inspired district with market, Jhelum riverfront, bridge, orchard, festival square, buildings, stalls, street furniture and pedestrians.

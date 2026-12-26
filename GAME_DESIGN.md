@@ -10,7 +10,7 @@ A compact Android-first open-world adventure set in a stylized, recognizable Sop
 4. **Orchard outskirts:** rows of trees, apples, outer roads and viewpoint routes.
 
 ## Playable cast
-Four same-age friends: two brothers and two close friends. All four can be selected. Current prototype uses distinct clothing colors and simple procedural limb movement; final production needs authored character models, rigs, facial details and animations.
+Four same-age friends: two brothers and two close friends. All four can be selected. Current prototype uses distinct clothing colors, procedural limb movement and bounded pedestrian patrols; final production still needs authored character models, rigs, facial details and animation.
 
 ## Seven-mission campaign
 1. **Back in Sopore** — reunite at the Jhelum riverfront.
@@ -32,7 +32,7 @@ Completing a mission awards 100 points. Mission progress, collected objective co
 - Pause opens save, map/objectives, sound and restart options.
 
 ## Current implementation vs production target
-The current build is a functional procedural prototype: primitive-mesh town, basic player movement, simple traffic/pedestrian motion, collection/checkpoint missions, a timer, HUD and local persistence. It is not yet a polished GTA-scale game. High-detail environment/character/vehicle art, authored animation, robust collision and navigation, richer NPC interaction, full narrative/cutscenes, music/ambience, performance profiling, release signing and physical-device testing remain.
+The current build is a functional procedural prototype: primitive-mesh town, basic player movement, animated pickups and vehicle wheels, bounded pedestrian patrols, simple traffic, collection/checkpoint missions, a timer, HUD and local persistence. It is not yet a polished GTA-scale game. High-detail environment/character/vehicle art, authored animation, robust collision and navigation, richer NPC interaction, full narrative/cutscenes, music/ambience, performance profiling, release signing and physical-device testing remain.
 
 ## Android constraints
 Use Godot 4.3 with the GL Compatibility renderer and landscape layout. Keep the eventual install download under 300 MB if practical. The debug artifact size is not the installed APK size; measure a release export on target phones before claiming the size target.

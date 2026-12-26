@@ -23,6 +23,10 @@ var pedestrians: Array[Node3D] = []
 var pedestrian_velocities: Array[Vector3] = []
 var pedestrian_arm_nodes: Array = []
 var pedestrian_leg_nodes: Array = []
+var pedestrian_patrol_bounds: Array[Vector2] = []
+var vehicle_wheels: Array[MeshInstance3D] = []
+var pickup_home_positions: Dictionary = {}
+var speed_label: Label
 var player_arm_nodes: Array = []
 var player_leg_nodes: Array = []
 var traffic_cars: Array[Node3D] = []
@@ -511,6 +515,7 @@ func _build_pedestrians() -> void:
 		npc_dialogue_counts.append(0)
 		var speed := 0.55 if i % 2 == 0 else -0.55
 		pedestrian_velocities.append(Vector3(speed, 0, 0))
+		pedestrian_patrol_bounds.append(Vector2(positions[i].x - 5.0, positions[i].x + 5.0))
 
 func _process(delta: float) -> void:
 	if map_label and not game_paused:
@@ -520,6 +525,16 @@ func _process(delta: float) -> void:
 		map_label.text = "OBJECTIVE  %s  |  %dm" % [_zone_name(target), int(Vector2(offset.x, offset.z).length())]
 	animation_clock += delta
 	_update_nearby_pedestrian()
+	for kind in pickups_by_kind:
+		for pickup in pickups_by_kind[kind]:
+			if is_instance_valid(pickup):
+				var visual: MeshInstance3D = pickup.get_meta("visual_node")
+				visual.rotation.y += delta * 1.4
+				visual.position.y = 0.12 * sin(animation_clock * 2.2 + float(pickup.get_instance_id() % 17))
+	if not driving and speed_label:
+		speed_label.text = "WALK  %02d" % int(players[active_player].velocity.length() * 3.0)
+	elif driving and speed_label:
+		speed_label.text = "DRIVE  %02d km/h" % int(vehicle_speed * 3.6)
 	for i in range(players.size()):
 		var moving := players[i].velocity.length() > 0.8 and players[i].visible
 		var swing := sin(animation_clock * (11.0 if sprint_held else 8.0)) * (0.48 if moving else 0.025)
@@ -531,6 +546,9 @@ func _process(delta: float) -> void:
 		for j in range(2):
 			pedestrian_arm_nodes[i][j].rotation.x = npc_swing if j == 0 else -npc_swing
 			pedestrian_leg_nodes[i][j].rotation.x = -npc_swing if j == 0 else npc_swing
+	if driving:
+		for wheel in vehicle_wheels:
+			wheel.rotation.x += vehicle_speed * delta * 1.8
 	for i in range(traffic_cars.size()):
 		var car := traffic_cars[i]
 		car.position.z += traffic_speeds[i] * delta
@@ -542,7 +560,8 @@ func _process(delta: float) -> void:
 		var person := pedestrians[i]
 		var velocity := pedestrian_velocities[i]
 		person.position += velocity * delta
-		if person.position.x > 38.0 or person.position.x < -48.0:
+		var patrol := pedestrian_patrol_bounds[i]
+		if person.position.x > patrol.y or person.position.x < patrol.x:
 			pedestrian_velocities[i] = Vector3(-velocity.x, 0, 0)
 			person.rotation.y = PI if velocity.x > 0 else 0.0
 
@@ -606,6 +625,7 @@ func _build_vehicle() -> void:
 			wheel.position = Vector3(x, 0.42, z)
 			wheel.material_override = _material(Color(0.08, 0.08, 0.08))
 			vehicle.add_child(wheel)
+			vehicle_wheels.append(wheel)
 	var front_bumper := MeshInstance3D.new()
 	var bumper_mesh := BoxMesh.new()
 	bumper_mesh.size = Vector3(2.08, 0.18, 0.18)
@@ -722,6 +742,8 @@ func _make_pickup(label_text: String, pos: Vector3, color: Color, kind: String) 
 	visual.mesh = mesh
 	visual.material_override = _material(color)
 	pickup.add_child(visual)
+	pickup_home_positions[pickup.get_instance_id()] = pos
+	pickup.set_meta("visual_node", visual)
 	var collision := CollisionShape3D.new()
 	var shape := SphereShape3D.new()
 	shape.radius = 1.5
@@ -864,6 +886,12 @@ func _build_hud() -> void:
 	pause_button.position = Vector2(-84, 18)
 	pause_button.pressed.connect(_toggle_pause)
 	root.add_child(pause_button)
+	speed_label = Label.new()
+	speed_label.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	speed_label.position = Vector2(-250, 132)
+	speed_label.custom_minimum_size = Vector2(230, 32)
+	speed_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	root.add_child(speed_label)
 	map_label = Label.new()
 	map_label.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	map_label.position = Vector2(-250, 86)
