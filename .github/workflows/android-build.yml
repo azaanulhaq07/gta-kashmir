@@ -36,8 +36,8 @@ jobs:
 
       - name: Run headless gameplay smoke test
         run: |
-          set -o pipefail
-          godot --headless --path . --quit-after 120 2>&1 | tee /tmp/godot-smoke.log
+          godot --headless --path . --quit-after 120 > /tmp/godot-smoke.log 2>&1
+          cat /tmp/godot-smoke.log
           if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/godot-smoke.log; then exit 1; fi
 
       - name: Export Android debug APK
