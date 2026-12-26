@@ -15,6 +15,8 @@ var mission_complete := false
 var vehicle: CharacterBody3D
 var driving := false
 var vehicle_speed := 0.0
+var pedestrians: Array[Node3D] = []
+var pedestrian_velocities: Array[Vector3] = []
 var touch_inputs := {"up": false, "down": false, "left": false, "right": false}
 var mission_names := [
 	"Back in Sopore",
@@ -35,18 +37,19 @@ var mission_objectives := [
 	"Get to the town festival and finish the team challenge."
 ]
 var mission_positions := [
-	Vector3(-58, 0, 32),
-	Vector3(12, 0, -48),
+	Vector3(-48, 0, 32),
+	Vector3(5, 0, -48),
 	Vector3(34, 0, 25),
-	Vector3(-28, 0, -72),
-	Vector3(-62, 0, -48),
-	Vector3(78, 0, 62),
+	Vector3(-45, 0, -72),
+	Vector3(-48, 0, -48),
+	Vector3(102, 0, 68),
 	Vector3(8, 0, 72)
 ]
 
 func _ready() -> void:
 	_setup_input()
 	_build_world()
+	_build_pedestrians()
 	_build_players()
 	_build_vehicle()
 	_build_mission_markers()
@@ -219,6 +222,51 @@ func _build_players() -> void:
 		add_child(player)
 		players.append(player)
 		player.visible = i == 0
+
+func _build_pedestrians() -> void:
+	var positions := [
+		Vector3(-2, 0.05, 12), Vector3(12, 0.05, 9),
+		Vector3(24, 0.05, 15), Vector3(-12, 0.05, -12),
+		Vector3(-42, 0.05, 20), Vector3(-40, 0.05, -20),
+		Vector3(18, 0.05, 42), Vector3(32, 0.05, 42)
+	]
+	var colors := [
+		Color(0.72, 0.31, 0.19), Color(0.22, 0.42, 0.62),
+		Color(0.32, 0.55, 0.34), Color(0.72, 0.58, 0.25)
+	]
+	for i in range(positions.size()):
+		var person := Node3D.new()
+		person.name = "Town Pedestrian %02d" % (i + 1)
+		person.position = positions[i]
+		var body := MeshInstance3D.new()
+		var body_mesh := CapsuleMesh.new()
+		body_mesh.radius = 0.32
+		body_mesh.height = 1.25
+		body.mesh = body_mesh
+		body.position.y = 0.82
+		body.material_override = _material(colors[i % colors.size()])
+		person.add_child(body)
+		var head := MeshInstance3D.new()
+		var head_mesh := SphereMesh.new()
+		head_mesh.radius = 0.22
+		head_mesh.height = 0.44
+		head.mesh = head_mesh
+		head.position.y = 1.65
+		head.material_override = _material(Color(0.68, 0.48, 0.34))
+		person.add_child(head)
+		add_child(person)
+		pedestrians.append(person)
+		var speed := 0.55 if i % 2 == 0 else -0.55
+		pedestrian_velocities.append(Vector3(speed, 0, 0))
+
+func _process(delta: float) -> void:
+	for i in range(pedestrians.size()):
+		var person := pedestrians[i]
+		var velocity := pedestrian_velocities[i]
+		person.position += velocity * delta
+		if person.position.x > 38.0 or person.position.x < -48.0:
+			pedestrian_velocities[i] = Vector3(-velocity.x, 0, 0)
+			person.rotation.y = PI if velocity.x > 0 else 0.0
 
 func _build_vehicle() -> void:
 	vehicle = CharacterBody3D.new()
