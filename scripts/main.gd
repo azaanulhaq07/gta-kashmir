@@ -133,12 +133,6 @@ func _build_world() -> void:
 	env.fog_enabled = true
 	env.fog_light_color = Color(0.62, 0.72, 0.76)
 	env.fog_density = 0.0018
-	env.background_mode = Environment.BG_SKY
-	env.sky = Sky.new()
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.72, 0.78, 0.84)
-	env.ambient_light_energy = 0.7
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	world_env.environment = env
 	add_child(world_env)
 
@@ -876,6 +870,7 @@ func _build_imported_buildings() -> void:
 			building.scale = Vector3(4.5, 4.5, 4.5)
 			building.rotation.y = float((i + asset_index) % 4) * PI * 0.5
 			add_child(building)
+			_dress_kashmiri_facade(building, i, asset_index)
 			# The imported building meshes are visual-only GLBs. Add a lightweight
 			# collision footprint so players and vehicles cannot pass through them.
 			var building_collision := StaticBody3D.new()
@@ -887,6 +882,52 @@ func _build_imported_buildings() -> void:
 			building_shape.shape = footprint
 			building_collision.add_child(building_shape)
 			add_child(building_collision)
+
+
+func _dress_kashmiri_facade(building: Node3D, index: int, asset_index: int) -> void:
+	# Layered timber trim, projecting shop awnings, balconies and warm windows
+	# give the repeated modular shells a more recognisable valley-town character.
+	var palette := [Color(0.48, 0.30, 0.20), Color(0.62, 0.49, 0.34), Color(0.38, 0.43, 0.39), Color(0.68, 0.58, 0.43)]
+	var wall_tone: Color = palette[index % palette.size()]
+	var trim := _material(wall_tone.darkened(0.38))
+	var wood := _material(Color(0.25, 0.16, 0.10))
+	var glass := _material(Color(0.12, 0.25, 0.31))
+	var warm_glass := _material(Color(0.72, 0.57, 0.34))
+	var awning_colors := [Color(0.58, 0.19, 0.14), Color(0.19, 0.36, 0.29), Color(0.68, 0.53, 0.29)]
+	var awning := _material(awning_colors[index % awning_colors.size()])
+	# Front-facing timber bands and upper-storey window bays.
+	_add_facade_box(building, "Timber belt", Vector3(0, 1.65, 2.28), Vector3(9.4, 0.16, 0.20), wood)
+	_add_facade_box(building, "Roof cornice", Vector3(0, 3.48, 2.22), Vector3(10.0, 0.22, 0.42), trim)
+	for side in [-1.0, 1.0]:
+		_add_facade_box(building, "Upper window", Vector3(side * 2.15, 2.55, 2.30), Vector3(1.45, 1.05, 0.10), glass)
+		_add_facade_box(building, "Window lintel", Vector3(side * 2.15, 3.12, 2.36), Vector3(1.72, 0.12, 0.16), wood)
+		_add_facade_box(building, "Window sill", Vector3(side * 2.15, 1.98, 2.36), Vector3(1.72, 0.14, 0.18), wood)
+		_add_facade_box(building, "Window mullion", Vector3(side * 2.15, 2.55, 2.39), Vector3(0.09, 1.05, 0.08), trim)
+	# Shopfront awning, signboard and shutters make the market block read as a lived-in bazaar.
+	if asset_index < 2:
+		_add_facade_box(building, "Shop awning", Vector3(0, 1.95, 3.05), Vector3(8.4, 0.16, 1.55), awning)
+		_add_facade_box(building, "Shop signboard", Vector3(0, 2.92, 2.43), Vector3(4.8, 0.52, 0.16), wood)
+		_add_facade_box(building, "Left shutter", Vector3(-2.7, 0.85, 2.36), Vector3(1.5, 1.65, 0.12), trim)
+		_add_facade_box(building, "Right shutter", Vector3(2.7, 0.85, 2.36), Vector3(1.5, 1.65, 0.12), trim)
+	# Traditional projecting balcony with repeated timber balusters.
+	if index % 3 != 1:
+		_add_facade_box(building, "Balcony slab", Vector3(0, 1.72, 2.85), Vector3(6.8, 0.18, 1.45), trim)
+		_add_facade_box(building, "Balcony rail top", Vector3(0, 2.55, 3.45), Vector3(6.8, 0.12, 0.12), wood)
+		for post in range(9):
+			_add_facade_box(building, "Balcony baluster", Vector3(-3.15 + float(post) * 0.79, 2.15, 3.45), Vector3(0.09, 0.78, 0.09), wood)
+	# Subtle warm interior panes break up the repeated dark window pattern.
+	if index % 2 == 0:
+		_add_facade_box(building, "Warm ground window", Vector3(0, 0.95, 2.34), Vector3(1.6, 1.1, 0.08), warm_glass)
+
+func _add_facade_box(parent: Node3D, label: String, local_pos: Vector3, box_size: Vector3, material: Material) -> void:
+	var part := MeshInstance3D.new()
+	part.name = label
+	var mesh := BoxMesh.new()
+	mesh.size = box_size
+	part.mesh = mesh
+	part.position = local_pos
+	part.material_override = material
+	parent.add_child(part)
 
 func _build_vehicle() -> void:
 	vehicle = CharacterBody3D.new()
