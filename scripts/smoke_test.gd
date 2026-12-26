@@ -44,6 +44,6 @@ func _run_smoke_test() -> void:
 			quit(1)
 			return
 	print("SMOKE TEST PASSED: four characters, seven missions, vehicle, markers and imported assets loaded.")
-	game.queue_free()
-	await process_frame
+	# Exit directly after assertions. Freeing this large generated scene during
+	# headless dummy-renderer teardown produces engine-only mesh warnings.
 	quit(0)
