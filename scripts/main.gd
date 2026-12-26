@@ -7,6 +7,7 @@ const GRAVITY := 22.0
 var players: Array[CharacterBody3D] = []
 var active_player := 0
 var camera_pivot: Node3D
+var follow_camera: Camera3D
 var hud_label: Label
 var mission_label: Label
 var hint_label: Label
@@ -420,13 +421,32 @@ func _build_mission_markers() -> void:
 func _build_camera() -> void:
 	camera_pivot = Node3D.new()
 	add_child(camera_pivot)
-	var camera := Camera3D.new()
-	camera.position = Vector3(0, 7, 10)
-	camera.rotation_degrees = Vector3(-28, 0, 0)
-	camera.fov = 72
-	camera.current = true
-	camera_pivot.add_child(camera)
+	follow_camera = Camera3D.new()
+	follow_camera.position = Vector3(0, 7, 10)
+	follow_camera.rotation_degrees = Vector3(-28, 0, 0)
+	follow_camera.fov = 72
+	follow_camera.current = true
+	camera_pivot.add_child(follow_camera)
 	camera_pivot.global_position = players[active_player].global_position
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventScreenDrag:
+		var screen_width := get_viewport().get_visible_rect().size.x
+		if event.position.x > screen_width * 0.42:
+			camera_pivot.rotation.y -= event.relative.x * 0.004
+			follow_camera.rotation_degrees.x = clampf(
+				follow_camera.rotation_degrees.x - event.relative.y * 0.12,
+				-62.0,
+				-12.0
+			)
+	elif event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
+		camera_pivot.rotation.y -= event.relative.x * 0.004
+		follow_camera.rotation_degrees.x = clampf(
+			follow_camera.rotation_degrees.x - event.relative.y * 0.12,
+			-62.0,
+			-12.0
+		)
 
 func _build_hud() -> void:
 	var layer := CanvasLayer.new()
