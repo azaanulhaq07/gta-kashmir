@@ -74,7 +74,7 @@ func _run_smoke_test() -> void:
 		return
 
 	var pickups: Dictionary = game.get("pickups_by_kind")
-	var expected_counts := {"apple": 5, "route": 4, "clue": 3, "orchard": 3, "festival": 3}
+	var expected_counts := {"apple": 5, "route": 4, "clue": 3, "orchard": 3, "festival": 3, "parcel": 1}
 	for kind in expected_counts:
 		if pickups[kind].size() != expected_counts[kind]:
 			push_error("SMOKE TEST FAILED: incorrect %s objective count" % kind)
@@ -122,9 +122,20 @@ func _run_smoke_test() -> void:
 		push_error("SMOKE TEST FAILED: timed delivery did not start with 90 seconds")
 		quit(1)
 		return
+	# The market-square destination must reject the player until the mandi parcel is collected.
+	game.call("_on_mission_area_entered", player, 3)
+	if int(game.get("mission_index")) != 3:
+		push_error("SMOKE TEST FAILED: delivery completed without collecting the parcel")
+		quit(1)
+		return
+	game.call("_on_pickup_entered", player, pickups["parcel"][0], "parcel")
+	if not bool(game.get("delivery_collected")):
+		push_error("SMOKE TEST FAILED: mandi parcel did not register")
+		quit(1)
+		return
 	game.call("_on_mission_area_entered", player, 3)
 	if int(game.get("mission_index")) != 4:
-		push_error("SMOKE TEST FAILED: timed delivery marker did not advance")
+		push_error("SMOKE TEST FAILED: delivery did not complete after parcel collection")
 		quit(1)
 		return
 

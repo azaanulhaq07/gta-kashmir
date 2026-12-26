@@ -12,14 +12,14 @@ The GitHub Actions Android debug pipeline validates/imports the Godot 4.3 projec
 - Third-person camera, camera-relative walking, sprinting, touchscreen movement and camera-look gestures.
 - Enter/exit and drive a player hatchback; lightweight moving traffic with collision bodies.
 - Connected town district with market, Jhelum riverfront, bridge, orchard, festival square, shopfront signage, roof parapets, crosswalks, lane markings, river railings and street furniture.
-- Seven campaign missions: riverfront reunion, mandi collection, town checkpoints, timed delivery, river clues, orchard gates and festival challenge.
+- Seven campaign missions: riverfront reunion, mandi collection, town checkpoints, timed mandi-to-market parcel delivery, river clues, orchard gates and festival challenge.
 - Objective guidance, progress HUD, mission rewards/points, pause menu, map/objective summary and sound toggle.
 - Local save/load for campaign position, character, vehicle, objective counters, delivery timer, points and sound setting.
 - Original synthesized UI chimes and a quiet looping ambient music bed.
 - A contextual car horn while driving.
 
 ## Automated verification
-The headless smoke test checks imported character assets and animation players, eight pedestrian animation players, traffic collision bodies, imported trees, all objective pickup counts and the full seven-mission progression through the real mission handlers, including the 700-point campaign completion total.
+The headless smoke test checks imported character assets and animation players, eight pedestrian animation players, traffic collision bodies, imported trees, all objective pickup counts and the full seven-mission progression through the real mission handlers, including the 700-point campaign completion total and the timed parcel pickup/delivery gate.
 
 A passing smoke test verifies code paths and asset loading in headless Godot; it does not verify visual quality, touch usability, frame rate, thermal behaviour or stability on a physical Android device.
 

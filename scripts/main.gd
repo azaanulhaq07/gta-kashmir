@@ -50,7 +50,8 @@ var ambience_player: AudioStreamPlayer
 var game_paused := false
 var audio_muted := false
 var campaign_points := 0
-var pickups_by_kind := {"apple": [], "clue": [], "route": [], "orchard": [], "festival": []}
+var pickups_by_kind := {"apple": [], "clue": [], "route": [], "orchard": [], "festival": [], "parcel": []}
+var delivery_collected := false
 var reset_dialog: ConfirmationDialog
 var nearby_pedestrian: Node3D
 var npc_dialogue_counts: Array[int] = []
@@ -71,7 +72,7 @@ var mission_objectives := [
 	"Meet your friends at the Jhelum riverfront.",
 	"Reach the apple mandi and find the mixed-up shipment.",
 	"Visit the four marked spots around the town.",
-	"Take the delivery to the market square before time runs out.",
+	"Collect the parcel at the mandi and deliver it to the market square before time runs out.",
 	"Follow the river path to find the lost keepsake.",
 	"Reach the orchard viewpoint on the outskirts.",
 	"Get to the town festival and finish the team challenge."
@@ -80,7 +81,7 @@ var mission_positions := [
 	Vector3(-48, 0, 32),
 	Vector3(5, 0, -48),
 	Vector3(34, 0, 25),
-	Vector3(-45, 0, -72),
+	Vector3(8, 0, 18),
 	Vector3(-48, 0, -48),
 	Vector3(102, 0, 68),
 	Vector3(8, 0, 72)
@@ -701,6 +702,8 @@ func _build_pedestrians() -> void:
 func _process(delta: float) -> void:
 	if map_label and not game_paused:
 		var target: Vector3 = mission_positions[mission_index] if not campaign_complete else players[active_player].global_position
+		if mission_index == 3 and not delivery_collected:
+			target = Vector3(5, 0, -48)
 		var current: Vector3 = vehicle.global_position if driving else players[active_player].global_position
 		var offset: Vector3 = target - current
 		map_label.text = "OBJECTIVE  %s  |  %dm" % [_zone_name(target), int(Vector2(offset.x, offset.z).length())]
@@ -1011,6 +1014,8 @@ func _build_mission_pickups() -> void:
 	]
 	for i in range(festival_spots.size()):
 		_make_pickup("Festival Ribbon %02d" % i, festival_spots[i], Color(0.95, 0.35, 0.75), "festival")
+	# Mission 4: collect the parcel from the mandi before taking it to the market square.
+	_make_pickup("Mandi Delivery Parcel", Vector3(5, 0.8, -48), Color(0.95, 0.82, 0.28), "parcel")
 
 func _make_pickup(label_text: String, pos: Vector3, color: Color, kind: String) -> void:
 	var pickup := Area3D.new()
@@ -1058,6 +1063,10 @@ func _on_pickup_entered(body: Node3D, pickup: Area3D, kind: String) -> void:
 		festival_tokens_found += 1
 		pickup.queue_free()
 		hint_label.text = "Festival ribbons collected: %d/3" % festival_tokens_found
+	elif kind == "parcel" and mission_index == 3 and not delivery_collected:
+		delivery_collected = true
+		pickup.queue_free()
+		hint_label.text = "Parcel collected! Deliver it to the market square before the timer runs out."
 	_play_chime(740.0)
 	_save_progress(false)
 	_update_hud()
@@ -1429,6 +1438,9 @@ func _on_mission_area_entered(body: Node3D, marker_index: int) -> void:
 	if mission_index == 2 and route_stops_found < 4:
 		hint_label.text = "Visit all four town checkpoints first (%d/4)." % route_stops_found
 		return
+	if mission_index == 3 and not delivery_collected:
+		hint_label.text = "Pick up the parcel from the apple mandi first!"
+		return
 	if mission_index == 4 and clues_found < 3:
 		hint_label.text = "Search the riverfront for all three clues first (%d/3)." % clues_found
 		return
@@ -1606,6 +1618,7 @@ func _save_progress(show_feedback: bool = true) -> void:
 	config.set_value("progress", "routes", route_stops_found)
 	config.set_value("progress", "orchard", orchard_gates_found)
 	config.set_value("progress", "festival", festival_tokens_found)
+	config.set_value("progress", "delivery_collected", delivery_collected)
 	config.set_value("settings", "audio_muted", audio_muted)
 	config.set_value("player", "active_character", active_player)
 	config.set_value("player", "position", players[active_player].global_position)
@@ -1635,6 +1648,7 @@ func _load_progress() -> void:
 	route_stops_found = clampi(int(config.get_value("progress", "routes", 0)), 0, 4)
 	orchard_gates_found = clampi(int(config.get_value("progress", "orchard", 0)), 0, 3)
 	festival_tokens_found = clampi(int(config.get_value("progress", "festival", 0)), 0, 3)
+	delivery_collected = bool(config.get_value("progress", "delivery_collected", false))
 	audio_muted = bool(config.get_value("settings", "audio_muted", false))
 	if audio_player:
 		audio_player.volume_db = -80.0 if audio_muted else -9.0
@@ -1661,7 +1675,7 @@ func _load_progress() -> void:
 			marker.visible = not campaign_complete and i == mission_index
 	if mission_index == 3 and mission_time_remaining <= 0.0:
 		mission_time_remaining = 90.0
-	var collected_by_kind := {"apple": apples_collected, "clue": clues_found, "route": route_stops_found, "orchard": orchard_gates_found, "festival": festival_tokens_found}
+	var collected_by_kind := {"apple": apples_collected, "clue": clues_found, "route": route_stops_found, "orchard": orchard_gates_found, "festival": festival_tokens_found, "parcel": 1 if delivery_collected else 0}
 	for kind in collected_by_kind:
 		var collected: int = collected_by_kind[kind]
 		var entries: Array = pickups_by_kind[kind]
@@ -1692,7 +1706,7 @@ func _mission_progress_text() -> String:
 		2:
 			return "Town checkpoints: %d/4" % route_stops_found
 		3:
-			return "Delivery timer: %d sec" % ceili(mission_time_remaining)
+			return ("Collect the mandi parcel • %d sec" % ceili(mission_time_remaining)) if not delivery_collected else ("Deliver the parcel • %d sec" % ceili(mission_time_remaining))
 		4:
 			return "River clues: %d/3" % clues_found
 		5:
