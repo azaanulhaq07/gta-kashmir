@@ -379,3 +379,9 @@ func _update_hud() -> void:
 		hud_label.text = "GTA KASHMIR  |  " + players[active_player].name
 	if mission_label:
 		mission_label.text = "MISSION %d/7: %s\n%s" % [mission_index + 1, mission_names[mission_index], mission_objectives[mission_index]]
+
+func _material(color: Color) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.roughness = 0.92
+	return material
