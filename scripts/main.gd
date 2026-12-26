@@ -12,6 +12,9 @@ var mission_label: Label
 var hint_label: Label
 var mission_index := 0
 var mission_complete := false
+var vehicle: CharacterBody3D
+var driving := false
+var vehicle_speed := 0.0
 var touch_inputs := {"up": false, "down": false, "left": false, "right": false}
 var mission_names := [
 	"Back in Sopore",
@@ -45,6 +48,7 @@ func _ready() -> void:
 	_setup_input()
 	_build_world()
 	_build_players()
+	_build_vehicle()
 	_build_mission_markers()
 	_build_camera()
 	_build_hud()
@@ -216,6 +220,44 @@ func _build_players() -> void:
 		players.append(player)
 		player.visible = i == 0
 
+func _build_vehicle() -> void:
+	vehicle = CharacterBody3D.new()
+	vehicle.name = "Sopore Hatchback"
+	vehicle.position = Vector3(5, 0.05, 10)
+	var chassis := MeshInstance3D.new()
+	var chassis_mesh := BoxMesh.new()
+	chassis_mesh.size = Vector3(2.0, 0.75, 3.7)
+	chassis.mesh = chassis_mesh
+	chassis.position.y = 0.78
+	chassis.material_override = _material(Color(0.72, 0.18, 0.12))
+	vehicle.add_child(chassis)
+	var cabin := MeshInstance3D.new()
+	var cabin_mesh := BoxMesh.new()
+	cabin_mesh.size = Vector3(1.65, 0.72, 1.8)
+	cabin.mesh = cabin_mesh
+	cabin.position = Vector3(0, 1.48, -0.15)
+	cabin.material_override = _material(Color(0.22, 0.34, 0.42))
+	vehicle.add_child(cabin)
+	for x in [-1.0, 1.0]:
+		for z in [-1.2, 1.2]:
+			var wheel := MeshInstance3D.new()
+			var wheel_mesh := CylinderMesh.new()
+			wheel_mesh.top_radius = 0.38
+			wheel_mesh.bottom_radius = 0.38
+			wheel_mesh.height = 0.22
+			wheel.mesh = wheel_mesh
+			wheel.rotation_degrees.z = 90
+			wheel.position = Vector3(x, 0.42, z)
+			wheel.material_override = _material(Color(0.08, 0.08, 0.08))
+			vehicle.add_child(wheel)
+	var collision := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(2.0, 1.35, 3.7)
+	collision.shape = shape
+	collision.position.y = 0.78
+	vehicle.add_child(collision)
+	add_child(vehicle)
+
 func _build_mission_markers() -> void:
 	for i in range(mission_positions.size()):
 		var marker := Area3D.new()
@@ -296,6 +338,14 @@ func _build_hud() -> void:
 	switch_button.pressed.connect(_switch_character)
 	root.add_child(switch_button)
 
+	var drive_button := Button.new()
+	drive_button.text = "DRIVE"
+	drive_button.custom_minimum_size = Vector2(128, 62)
+	drive_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	drive_button.position = Vector2(-294, -88)
+	drive_button.pressed.connect(_toggle_vehicle)
+	root.add_child(drive_button)
+
 	var help_button := Button.new()
 	help_button.text = "HELP"
 	help_button.custom_minimum_size = Vector2(92, 52)
@@ -333,18 +383,53 @@ func _physics_process(delta: float) -> void:
 	if input_dir.length() > 1.0:
 		input_dir = input_dir.normalized()
 	var direction := Vector3(input_dir.x, 0, input_dir.y)
-	player.velocity.x = direction.x * PLAYER_SPEED
-	player.velocity.z = direction.z * PLAYER_SPEED
-	if direction.length() > 0.05:
-		player.rotation.y = lerp_angle(player.rotation.y, atan2(direction.x, direction.z), delta * PLAYER_TURN_SPEED)
-	if not player.is_on_floor():
-		player.velocity.y -= GRAVITY * delta
+	if driving:
+		vehicle_speed = move_toward(vehicle_speed, 12.0 if direction.length() > 0.05 else 0.0, delta * 10.0)
+		vehicle.velocity.x = direction.x * vehicle_speed
+		vehicle.velocity.z = direction.z * vehicle_speed
+		if direction.length() > 0.05:
+			vehicle.rotation.y = lerp_angle(vehicle.rotation.y, atan2(direction.x, direction.z), delta * 3.5)
+		if not vehicle.is_on_floor():
+			vehicle.velocity.y -= GRAVITY * delta
+		else:
+			vehicle.velocity.y = 0
+		vehicle.move_and_slide()
+		camera_pivot.global_position = camera_pivot.global_position.lerp(vehicle.global_position, delta * 5.0)
 	else:
-		player.velocity.y = 0
-	player.move_and_slide()
-	camera_pivot.global_position = camera_pivot.global_position.lerp(player.global_position, delta * 5.0)
+		player.velocity.x = direction.x * PLAYER_SPEED
+		player.velocity.z = direction.z * PLAYER_SPEED
+		if direction.length() > 0.05:
+			player.rotation.y = lerp_angle(player.rotation.y, atan2(direction.x, direction.z), delta * PLAYER_TURN_SPEED)
+		if not player.is_on_floor():
+			player.velocity.y -= GRAVITY * delta
+		else:
+			player.velocity.y = 0
+		player.move_and_slide()
+		camera_pivot.global_position = camera_pivot.global_position.lerp(player.global_position, delta * 5.0)
+
+func _toggle_vehicle() -> void:
+	var player := players[active_player]
+	if not driving:
+		if player.global_position.distance_to(vehicle.global_position) > 7.0:
+			hint_label.text = "Walk closer to the red car to drive it."
+			return
+		driving = true
+		player.visible = false
+		vehicle.visible = true
+		vehicle.global_position = player.global_position + Vector3(0, 0, -1.5)
+		vehicle_speed = 0.0
+		hint_label.text = "Driving: use the directional controls. Tap DRIVE again to exit."
+	else:
+		driving = false
+		player.global_position = vehicle.global_position + Vector3(2.2, 0, 0)
+		player.velocity = Vector3.ZERO
+		player.visible = true
+		vehicle_speed = 0.0
+		hint_label.text = "Back on foot. Reach the gold mission marker."
 
 func _switch_character() -> void:
+	if driving:
+		_toggle_vehicle()
 	var old_position := players[active_player].global_position
 	players[active_player].visible = false
 	active_player = (active_player + 1) % players.size()
@@ -356,7 +441,7 @@ func _switch_character() -> void:
 func _on_mission_area_entered(body: Node3D, marker_index: int) -> void:
 	if marker_index != mission_index or mission_complete:
 		return
-	if body != players[active_player]:
+	if body != players[active_player] and body != vehicle:
 		return
 	mission_complete = true
 	hint_label.text = "Mission complete! Your next objective is unlocked."
