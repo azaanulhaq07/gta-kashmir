@@ -34,6 +34,7 @@ var traffic_cars: Array[Node3D] = []
 var traffic_speeds: Array[float] = []
 var tree_instance_counter := 0
 var imported_tree_count := 0
+var cached_tree_scene: PackedScene
 var player_animation_players: Array[AnimationPlayer] = []
 var pedestrian_animation_players: Array[AnimationPlayer] = []
 var animation_clock := 0.0
@@ -83,7 +84,7 @@ var mission_positions := [
 	Vector3(34, 0, 25),
 	Vector3(8, 0, 18),
 	Vector3(-48, 0, -48),
-	Vector3(102, 0, 68),
+	Vector3(148, 0, 54),
 	Vector3(8, 0, 72)
 ]
 
@@ -144,7 +145,7 @@ func _build_world() -> void:
 	add_child(sun)
 
 	_build_kashmir_landscape()
-	_make_box("Ground", Vector3(0, -0.6, 0), Vector3(230, 1, 230), Color(0.36, 0.48, 0.31))
+	_make_box("Ground", Vector3(18, -0.6, 0), Vector3(360, 1, 300), Color(0.36, 0.48, 0.31))
 	_make_box("Jhelum River", Vector3(-65, -0.15, 0), Vector3(22, 0.25, 220), Color(0.12, 0.36, 0.49))
 	_make_box("River Road", Vector3(-45, 0.02, 0), Vector3(9, 0.12, 220), Color(0.24, 0.25, 0.25))
 	_make_box("Market Road", Vector3(5, 0.02, 0), Vector3(10, 0.12, 170), Color(0.28, 0.28, 0.27))
@@ -409,28 +410,40 @@ func _make_street_details() -> void:
 		_make_box("Road centre dash", Vector3(5.0, 0.12, z), Vector3(0.18, 0.025, 5.0), Color(0.86, 0.78, 0.54))
 
 func _make_orchard_rows() -> void:
+	# Move the apple farms clear of the residential blocks and give them a
+	# dedicated approach road, field boundaries and a larger rural footprint.
+	_make_box("Apple orchard access road", Vector3(111, 0.025, 4), Vector3(8.0, 0.14, 156), Color(0.29, 0.28, 0.24))
+	_make_box("Orchard drainage channel", Vector3(117, 0.10, 4), Vector3(0.65, 0.18, 145), Color(0.20, 0.34, 0.31))
+	for edge_x in [122.0, 180.0]:
+		_make_decor_box("Orchard boundary rail", Vector3(edge_x, 0.75, 4), Vector3(0.16, 1.5, 140), Color(0.30, 0.22, 0.14))
+		for post in range(29):
+			_make_decor_box("Orchard fence post", Vector3(edge_x, 0.8, -65.0 + float(post) * 5.0), Vector3(0.24, 1.6, 0.24), Color(0.34, 0.25, 0.16))
+	for edge_z in [-66.0, 74.0]:
+		_make_decor_box("Orchard end fence", Vector3(151, 0.75, edge_z), Vector3(58, 1.5, 0.16), Color(0.30, 0.22, 0.14))
 	for row in range(4):
 		for col in range(7):
-			var pos := Vector3(55.0 + float(row) * 16.0, 0.0, 18.0 + float(col) * 14.0)
+			var pos := Vector3(130.0 + float(row) * 13.0, 0.0, -48.0 + float(col) * 15.0)
 			_make_tree(pos)
-			for j in range(3):
+			for j in range(4):
 				var apple := MeshInstance3D.new()
 				var mesh := SphereMesh.new()
 				mesh.radius = 0.16
 				mesh.height = 0.3
 				apple.mesh = mesh
-				apple.position = pos + Vector3(-0.55 + float(j) * 0.55, 3.0 + float(j % 2) * 0.35, 0.15)
-				apple.material_override = _material(Color(0.72, 0.16, 0.12))
+				apple.position = pos + Vector3(-0.65 + float(j) * 0.42, 3.0 + float(j % 2) * 0.35, 0.18)
+				apple.material_override = _material(Color(0.72, 0.16, 0.12) if j % 2 == 0 else Color(0.78, 0.55, 0.16))
 				add_child(apple)
+	_make_sign(Vector3(151, 3.5, -75), "SOPORE APPLE ORCHARDS")
 
 func _make_tree(pos: Vector3) -> void:
 	# Mix the supplied CC0 woodland model into the orchard and town tree line.
 	# Keep procedural trees as a fallback and as a low-cost visual variation.
 	tree_instance_counter += 1
 	if tree_instance_counter % 6 == 0:
-		var tree_scene: PackedScene = load("res://assets/3d/vegetation/woodland_trees.glb") as PackedScene
-		if tree_scene != null:
-			var imported_tree := tree_scene.instantiate() as Node3D
+		if cached_tree_scene == null:
+			cached_tree_scene = load("res://assets/3d/vegetation/woodland_trees.glb") as PackedScene
+		if cached_tree_scene != null:
+			var imported_tree := cached_tree_scene.instantiate() as Node3D
 			if imported_tree != null:
 				imported_tree.name = "Imported Woodland Tree"
 				imported_tree.position = pos
