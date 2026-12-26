@@ -16,7 +16,8 @@ The GitHub Actions Android debug pipeline validates/imports the Godot 4.3 projec
 - Objective guidance, progress HUD, mission rewards/points, pause menu, map/objective summary and sound toggle.
 - Local save/load for campaign position, character, vehicle, objective counters, delivery timer, points and sound setting.
 - Restart campaign confirmation and local progress reset.
-- Original synthesized UI chimes.
+- Original synthesized UI chimes and a quiet looping ambient music bed.
+- A contextual car horn while driving.
 
 ## Current limitations — not a finished commercial game
 The world, characters and vehicles are still made from procedural primitive geometry. There are no authored high-detail character/vehicle models, professional animation rigs, full voiced story/cutscenes, rich NPC schedules, advanced traffic/pathfinding, multiplayer, or production soundtrack. Visual quality and gameplay need physical Android testing and further art/gameplay production.

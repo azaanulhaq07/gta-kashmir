@@ -41,6 +41,7 @@ var festival_tokens_found := 0
 var pause_overlay: PanelContainer
 var map_label: Label
 var audio_player: AudioStreamPlayer
+var ambience_player: AudioStreamPlayer
 var game_paused := false
 var audio_muted := false
 var campaign_points := 0
@@ -872,6 +873,13 @@ func _build_hud() -> void:
 	interaction_button.pressed.connect(_talk_to_nearest_pedestrian)
 	root.add_child(interaction_button)
 
+	var horn_button := Button.new()
+	horn_button.text = "HORN"
+	horn_button.custom_minimum_size = Vector2(92, 52)
+	horn_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	horn_button.position = Vector2(-326, -158)
+	horn_button.pressed.connect(_use_horn)
+	root.add_child(horn_button)
 	var help_button := Button.new()
 	help_button.text = "HELP"
 	help_button.custom_minimum_size = Vector2(92, 52)
@@ -1150,6 +1158,42 @@ func _build_audio() -> void:
 	audio_player = AudioStreamPlayer.new()
 	audio_player.volume_db = -9.0
 	add_child(audio_player)
+	ambience_player = AudioStreamPlayer.new()
+	ambience_player.volume_db = -25.0
+	ambience_player.stream = _make_original_ambient_loop()
+	add_child(ambience_player)
+	ambience_player.play()
+
+func _make_original_ambient_loop() -> AudioStreamWAV:
+	# A quiet, original four-note ambient bed; no external music assets required.
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = 22050
+	wav.stereo = false
+	var sample_count := 22050 * 8
+	var samples := PackedByteArray()
+	samples.resize(sample_count * 2)
+	var notes := [146.83, 174.61, 220.0, 196.0]
+	for i in range(sample_count):
+		var time := float(i) / 22050.0
+		var note_index := int(time / 2.0) % notes.size()
+		var local_time := fmod(time, 2.0)
+		var fade := minf(1.0, local_time * 2.0) * minf(1.0, (2.0 - local_time) * 2.0)
+		var tone := sin(TAU * notes[note_index] * time) * 0.55 + sin(TAU * notes[note_index] * 0.5 * time) * 0.2
+		var undertone := sin(TAU * 73.42 * time) * 0.12
+		samples.encode_s16(i * 2, int((tone + undertone) * fade * 900.0))
+	wav.data = samples
+	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	wav.loop_begin = 0
+	wav.loop_end = sample_count
+	return wav
+
+func _use_horn() -> void:
+	if driving:
+		_play_chime(330.0)
+		hint_label.text = "Beep!"
+	else:
+		hint_label.text = "Get into the car to use its horn."
 
 func _play_chime(frequency: float = 660.0) -> void:
 	if audio_player == null or audio_muted:
@@ -1188,6 +1232,7 @@ func _toggle_pause() -> void:
 func _toggle_audio() -> void:
 	audio_muted = not audio_muted
 	audio_player.volume_db = -80.0 if audio_muted else -9.0
+	ambience_player.volume_db = -80.0 if audio_muted else -25.0
 	hint_label.text = "Sound muted." if audio_muted else "Sound enabled."
 
 func _confirm_restart() -> void:
@@ -1281,6 +1326,8 @@ func _load_progress() -> void:
 	audio_muted = bool(config.get_value("settings", "audio_muted", false))
 	if audio_player:
 		audio_player.volume_db = -80.0 if audio_muted else -9.0
+	if ambience_player:
+		ambience_player.volume_db = -80.0 if audio_muted else -25.0
 	active_player = clampi(int(config.get_value("player", "active_character", 0)), 0, players.size() - 1)
 	var saved_position: Variant = config.get_value("player", "position", players[active_player].global_position)
 	if saved_position is Vector3:
