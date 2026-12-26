@@ -1152,19 +1152,40 @@ func _physics_process(delta: float) -> void:
 	if direction.length() > 1.0:
 		direction = direction.normalized()
 	if driving:
-		vehicle_speed = move_toward(vehicle_speed, 12.0 if direction.length() > 0.05 else 0.0, delta * 10.0)
-		vehicle.velocity.x = direction.x * vehicle_speed
-		vehicle.velocity.z = direction.z * vehicle_speed
-		if direction.length() > 0.05:
-			vehicle.rotation.y = lerp_angle(vehicle.rotation.y, atan2(direction.x, direction.z), delta * 3.5)
+		# Vehicle controls: forward accelerates, backward brakes/reverses, left/right steer.
+		# Steering is relative to the car rather than moving the car sideways like a character.
+		var throttle := -input_dir.y
+		var steering := input_dir.x
+		var max_forward_speed := 22.0
+		var max_reverse_speed := 6.5
+		if throttle > 0.05:
+			vehicle_speed = move_toward(vehicle_speed, max_forward_speed, delta * 8.5)
+		elif throttle < -0.05:
+			if vehicle_speed > 1.0:
+				vehicle_speed = move_toward(vehicle_speed, 0.0, delta * 17.0)
+			else:
+				vehicle_speed = move_toward(vehicle_speed, -max_reverse_speed, delta * 5.0)
+		else:
+			vehicle_speed = move_toward(vehicle_speed, 0.0, delta * (1.8 if absf(vehicle_speed) > 0.1 else 0.0))
+		var speed_ratio := clampf(absf(vehicle_speed) / max_forward_speed, 0.0, 1.0)
+		if absf(vehicle_speed) > 0.35:
+			var steering_rate := 1.65 * (0.28 + speed_ratio * 0.72)
+			vehicle.rotation.y -= steering * steering_rate * delta * signf(vehicle_speed)
+		var car_forward := -vehicle.global_basis.z
+		vehicle.velocity.x = car_forward.x * vehicle_speed
+		vehicle.velocity.z = car_forward.z * vehicle_speed
 		if not vehicle.is_on_floor():
 			vehicle.velocity.y -= GRAVITY * delta
 		else:
-			vehicle.velocity.y = 0
+			vehicle.velocity.y = 0.0
 		vehicle.move_and_slide()
+		# Damp speed after impacts so collisions feel weighty without trapping the car.
+		if vehicle.get_slide_collision_count() > 0:
+			vehicle_speed *= 0.72
 		vehicle.global_position.x = clampf(vehicle.global_position.x, -112.0, 112.0)
 		vehicle.global_position.z = clampf(vehicle.global_position.z, -112.0, 112.0)
-		camera_pivot.global_position = camera_pivot.global_position.lerp(vehicle.global_position, delta * 5.0)
+		camera_pivot.global_position = camera_pivot.global_position.lerp(vehicle.global_position, delta * 6.0)
+		camera_pivot.rotation.y = lerp_angle(camera_pivot.rotation.y, vehicle.rotation.y, delta * 2.8)
 	else:
 		var walk_speed := PLAYER_SPEED * (1.55 if sprint_held else 1.0)
 		player.velocity.x = direction.x * walk_speed
