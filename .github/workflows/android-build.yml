@@ -34,6 +34,12 @@ jobs:
       - name: Validate project and import assets
         run: godot --headless --editor --path . --quit
 
+      - name: Run headless gameplay smoke test
+        run: |
+          set -o pipefail
+          godot --headless --path . --quit-after 120 2>&1 | tee /tmp/godot-smoke.log
+          if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/godot-smoke.log; then exit 1; fi
+
       - name: Export Android debug APK
         run: |
           mkdir -p build
@@ -45,4 +51,4 @@ jobs:
           name: gta-kashmir-android-debug
           path: build/gta-kashmir-debug.apk
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 90
