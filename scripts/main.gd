@@ -493,9 +493,9 @@ func _set_touch_input(direction: String, pressed: bool) -> void:
 	touch_inputs[direction] = pressed
 
 func _physics_process(delta: float) -> void:
-	if players.is_empty() or campaign_complete:
+	if players.is_empty():
 		return
-	if mission_index == 3:
+	if mission_index == 3 and not campaign_complete:
 		mission_time_remaining = maxf(0.0, mission_time_remaining - delta)
 		var seconds_left := ceili(mission_time_remaining)
 		if seconds_left != last_timer_display:
