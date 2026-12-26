@@ -12,6 +12,9 @@ var mission_label: Label
 var hint_label: Label
 var mission_index := 0
 var mission_complete := false
+var campaign_complete := false
+var mission_time_remaining := 0.0
+var last_timer_display := -1
 var vehicle: CharacterBody3D
 var driving := false
 var vehicle_speed := 0.0
@@ -490,8 +493,24 @@ func _set_touch_input(direction: String, pressed: bool) -> void:
 	touch_inputs[direction] = pressed
 
 func _physics_process(delta: float) -> void:
-	if players.is_empty():
+	if players.is_empty() or campaign_complete:
 		return
+	if mission_index == 3:
+		mission_time_remaining = maxf(0.0, mission_time_remaining - delta)
+		var seconds_left := ceili(mission_time_remaining)
+		if seconds_left != last_timer_display:
+			last_timer_display = seconds_left
+			hint_label.text = "Delivery deadline: %d seconds — reach the gold marker!" % seconds_left
+		if mission_time_remaining <= 0.0:
+			mission_time_remaining = 90.0
+			last_timer_display = -1
+			if driving:
+				vehicle.global_position = Vector3(5, 0.05, 10)
+				vehicle.velocity = Vector3.ZERO
+			else:
+				players[active_player].global_position = Vector3(5, 0.05, 10)
+				players[active_player].velocity = Vector3.ZERO
+			hint_label.text = "Time ran out. Try the delivery again!"
 	var player := players[active_player]
 	var keyboard_dir := Vector2(
 		Input.get_action_strength("move_right") - Input.get_action_strength("move_left"),
@@ -561,20 +580,26 @@ func _switch_character() -> void:
 	_update_hud()
 
 func _on_mission_area_entered(body: Node3D, marker_index: int) -> void:
-	if marker_index != mission_index or mission_complete:
+	if campaign_complete or marker_index != mission_index or mission_complete:
 		return
 	if body != players[active_player] and body != vehicle:
 		return
 	mission_complete = true
-	hint_label.text = "Mission complete! Your next objective is unlocked."
+	var completed_marker := get_node_or_null("MissionMarker_%02d" % mission_index)
+	if completed_marker:
+		completed_marker.visible = false
 	mission_index += 1
 	if mission_index >= mission_names.size():
-		mission_index = mission_names.size() - 1
-		hint_label.text = "Campaign chapter complete — thanks for exploring Sopore!"
+		campaign_complete = true
+		hint_label.text = "You completed the Sopore story! Free roam is yours."
 	else:
+		if mission_index == 3:
+			mission_time_remaining = 90.0
+			last_timer_display = -1
 		var next_marker := get_node_or_null("MissionMarker_%02d" % mission_index)
 		if next_marker:
 			next_marker.visible = true
+		hint_label.text = "Mission complete! Next objective unlocked."
 	mission_complete = false
 	_update_hud()
 
@@ -585,7 +610,10 @@ func _update_hud() -> void:
 	if hud_label:
 		hud_label.text = "GTA KASHMIR  |  " + players[active_player].name
 	if mission_label:
-		mission_label.text = "MISSION %d/7: %s\n%s" % [mission_index + 1, mission_names[mission_index], mission_objectives[mission_index]]
+		if campaign_complete:
+			mission_label.text = "CAMPAIGN COMPLETE\nExplore Sopore in free roam."
+		else:
+			mission_label.text = "MISSION %d/7: %s\n%s" % [mission_index + 1, mission_names[mission_index], mission_objectives[mission_index]]
 
 func _material(color: Color) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
