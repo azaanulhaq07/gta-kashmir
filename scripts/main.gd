@@ -281,7 +281,7 @@ func _build_hud() -> void:
 	column.add_child(mission_label)
 	hint_label = Label.new()
 	hint_label.text = "Explore Sopore • Reach the gold marker to continue"
-	panel.add_child(hint_label)
+	column.add_child(hint_label)
 
 	_add_hold_button(root, "▲", Vector2(112, -206), "up")
 	_add_hold_button(root, "▼", Vector2(112, -92), "down")
@@ -326,8 +326,8 @@ func _physics_process(delta: float) -> void:
 		Input.get_action_strength("move_back") - Input.get_action_strength("move_forward")
 	)
 	var touch_dir := Vector2(
-		float(touch_inputs["right"]) - float(touch_inputs["left"]),
-		float(touch_inputs["down"]) - float(touch_inputs["up"])
+		(1.0 if touch_inputs["right"] else 0.0) - (1.0 if touch_inputs["left"] else 0.0),
+		(1.0 if touch_inputs["down"] else 0.0) - (1.0 if touch_inputs["up"] else 0.0)
 	)
 	var input_dir := keyboard_dir + touch_dir
 	if input_dir.length() > 1.0:
