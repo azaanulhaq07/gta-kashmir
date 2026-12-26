@@ -36,9 +36,23 @@ jobs:
 
       - name: Run headless gameplay smoke test
         run: |
+          set +e
           godot --headless --path . --script res://scripts/smoke_test.gd > /tmp/godot-smoke.log 2>&1
+          godot_status=$?
+          set -e
           cat /tmp/godot-smoke.log
-          if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/godot-smoke.log; then exit 1; fi
+          if [ "$godot_status" -ne 0 ]; then
+            echo "Godot smoke test process exited with status $godot_status"
+            exit "$godot_status"
+          fi
+          if grep -E "SCRIPT ERROR|Parse Error" /tmp/godot-smoke.log; then
+            echo "GDScript parse/runtime error detected"
+            exit 1
+          fi
+          if ! grep -q "SMOKE TEST PASSED:" /tmp/godot-smoke.log; then
+            echo "Smoke test did not reach its success assertions"
+            exit 1
+          fi
 
       - name: Export Android debug APK
         run: |
