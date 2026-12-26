@@ -21,5 +21,12 @@ Four same-age friends. Two are brothers; the other two are close friends. The pl
 6. **Orchard Switchback** — pass through three orchard route gates before reaching the viewpoint.
 7. **The Sopore Showdown** — collect three festival ribbons around the square to complete the team challenge.
 
+## Prototype systems now implemented
+- Third-person movement, camera-relative touch controls, sprinting and character switching.
+- Simple procedural limb swing while moving.
+- One drivable car and four lightweight moving traffic cars.
+- HUD progress for collection, checkpoint and timed objectives.
+- World boundaries to keep play inside the authored district.
+
 ## Visual target
-Stylized 3D with readable silhouettes, warm lighting, recognizable Kashmiri architectural cues, optimized geometry and compressed textures. Aim for a small Android download; final size must be measured from actual release builds.
+Stylized 3D with readable silhouettes, warm lighting, recognizable Kashmiri architectural cues, optimized geometry and compressed textures. The current world and characters are procedural blockout assets; custom models, authored animation, audio, richer traffic/NPC behaviour, polish and real-device profiling remain production tasks. Aim for a small Android download; final size must be measured from actual release builds.

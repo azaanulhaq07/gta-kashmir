@@ -2,24 +2,20 @@
 
 An Android-first, compact 3D open-world adventure set in a stylized interpretation of Sopore.
 
-## Project direction
-- Godot 4, mobile renderer (GL Compatibility).
-- Four switchable friends.
-- Walkable town, riverfront, market streets and apple-orchard outskirts.
-- Driveable vehicles and a connected story campaign.
-- Target APK download size: under 300 MB, subject to asset and device testing.
+## Current project status
+This is an early playable prototype, not a finished commercial-quality open-world game. The Android debug export pipeline is working; real-device testing is still required.
 
-## Development status
-Project foundation created. The game is not yet a finished or installable APK.
+## Implemented prototype systems
+- Four switchable friends with basic procedural limb movement.
+- Walk, sprint, camera-relative touchscreen movement and third-person camera.
+- One drivable player car plus lightweight moving town traffic.
+- Procedural Sopore-inspired town, market, Jhelum riverfront, bridge and apple-orchard outskirts.
+- Seven campaign mission frameworks with collection/checkpoint objectives and a timed delivery.
+- On-screen mission objective progress and mobile controls.
+- Android debug APK export through GitHub Actions.
 
-## Build target
-Android first. Windows editor builds may be used for development and testing.
+## Remaining production work
+Custom character/vehicle/environment assets, authored animations, sound and music, richer NPC and traffic behaviour, mission scripting and polish, performance profiling, release signing, and testing on multiple real Android devices.
 
-
-## Current playable objectives
-- Mission 2: collect five apple crates in the mandi.
-- Mission 3: visit four town checkpoints.
-- Mission 5: find three riverfront clues.
-- Mission 6: pass through three orchard gates.
-- Mission 7: collect three festival ribbons.
-- On-foot RUN button adds a temporary movement boost. These are prototype mechanics and still require device testing.
+## Target
+Android first. Keep the install download below 300 MB if practical; final size must be measured from an actual release build. Godot 4.3 / GL Compatibility is used for broad mobile compatibility.

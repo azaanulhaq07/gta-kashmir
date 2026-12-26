@@ -21,6 +21,11 @@ var driving := false
 var vehicle_speed := 0.0
 var pedestrians: Array[Node3D] = []
 var pedestrian_velocities: Array[Vector3] = []
+var player_arm_nodes: Array = []
+var player_leg_nodes: Array = []
+var traffic_cars: Array[Node3D] = []
+var traffic_speeds: Array[float] = []
+var animation_clock := 0.0
 var apples_collected := 0
 var clues_found := 0
 var route_stops_found := 0
@@ -60,6 +65,7 @@ func _ready() -> void:
 	_setup_input()
 	_build_world()
 	_build_pedestrians()
+	_build_traffic()
 	_build_players()
 	_build_vehicle()
 	_build_mission_markers()
@@ -279,6 +285,8 @@ func _build_players() -> void:
 		var player := CharacterBody3D.new()
 		player.name = names[i]
 		player.position = Vector3(-3.0 + float(i) * 2.0, 0.05, 8.0)
+		var character_arms: Array[MeshInstance3D] = []
+		var character_legs: Array[MeshInstance3D] = []
 		var body_visual := MeshInstance3D.new()
 		var body_mesh := CapsuleMesh.new()
 		body_mesh.radius = 0.39
@@ -298,6 +306,7 @@ func _build_players() -> void:
 			arm.rotation_degrees.z = side * -12.0
 			arm.material_override = _material(jacket_colors[i].darkened(0.12))
 			player.add_child(arm)
+			character_arms.append(arm)
 			var leg := MeshInstance3D.new()
 			var leg_mesh := CapsuleMesh.new()
 			leg_mesh.radius = 0.16
@@ -306,6 +315,7 @@ func _build_players() -> void:
 			leg.position = Vector3(side * 0.19, 0.35, 0)
 			leg.material_override = _material(Color(0.16, 0.19, 0.23))
 			player.add_child(leg)
+			character_legs.append(leg)
 			var shoe := MeshInstance3D.new()
 			var shoe_mesh := BoxMesh.new()
 			shoe_mesh.size = Vector3(0.34, 0.16, 0.48)
@@ -332,6 +342,8 @@ func _build_players() -> void:
 		player.add_child(collision)
 		add_child(player)
 		players.append(player)
+		player_arm_nodes.append(character_arms)
+		player_leg_nodes.append(character_legs)
 		player.visible = i == 0
 
 func _build_pedestrians() -> void:
@@ -371,6 +383,20 @@ func _build_pedestrians() -> void:
 		pedestrian_velocities.append(Vector3(speed, 0, 0))
 
 func _process(delta: float) -> void:
+	animation_clock += delta
+	for i in range(players.size()):
+		var moving := players[i].velocity.length() > 0.8 and players[i].visible
+		var swing := sin(animation_clock * (11.0 if sprint_held else 8.0)) * (0.48 if moving else 0.025)
+		for j in range(2):
+			player_arm_nodes[i][j].rotation.x = -swing if j == 0 else swing
+			player_leg_nodes[i][j].rotation.x = swing if j == 0 else -swing
+	for i in range(traffic_cars.size()):
+		var car := traffic_cars[i]
+		car.position.z += traffic_speeds[i] * delta
+		if car.position.z > 92.0:
+			car.position.z = -92.0
+		elif car.position.z < -92.0:
+			car.position.z = 92.0
 	for i in range(pedestrians.size()):
 		var person := pedestrians[i]
 		var velocity := pedestrian_velocities[i]
@@ -378,6 +404,36 @@ func _process(delta: float) -> void:
 		if person.position.x > 38.0 or person.position.x < -48.0:
 			pedestrian_velocities[i] = Vector3(-velocity.x, 0, 0)
 			person.rotation.y = PI if velocity.x > 0 else 0.0
+
+func _build_traffic() -> void:
+	# Lightweight visual traffic adds life without expensive physics bodies.
+	var traffic_specs := [
+		[3.0, -72.0, 8.0, Color(0.22, 0.38, 0.62)],
+		[7.0, 18.0, -6.5, Color(0.72, 0.62, 0.24)],
+		[3.0, 62.0, 7.2, Color(0.25, 0.52, 0.38)],
+		[7.0, -42.0, -7.5, Color(0.58, 0.28, 0.22)]
+	]
+	for spec in traffic_specs:
+		var car := Node3D.new()
+		car.name = "Town Traffic Car"
+		car.position = Vector3(spec[0], 0.05, spec[1])
+		var body := MeshInstance3D.new()
+		var body_mesh := BoxMesh.new()
+		body_mesh.size = Vector3(1.75, 0.7, 3.2)
+		body.mesh = body_mesh
+		body.position.y = 0.72
+		body.material_override = _material(spec[3])
+		car.add_child(body)
+		var cabin := MeshInstance3D.new()
+		var cabin_mesh := BoxMesh.new()
+		cabin_mesh.size = Vector3(1.45, 0.65, 1.55)
+		cabin.mesh = cabin_mesh
+		cabin.position = Vector3(0, 1.35, -0.1)
+		cabin.material_override = _material(Color(0.2, 0.31, 0.37))
+		car.add_child(cabin)
+		add_child(car)
+		traffic_cars.append(car)
+		traffic_speeds.append(spec[2])
 
 func _build_vehicle() -> void:
 	vehicle = CharacterBody3D.new()
@@ -667,7 +723,15 @@ func _physics_process(delta: float) -> void:
 	var input_dir := keyboard_dir + touch_dir
 	if input_dir.length() > 1.0:
 		input_dir = input_dir.normalized()
-	var direction := Vector3(input_dir.x, 0, input_dir.y)
+	var camera_forward := -camera_pivot.global_basis.z
+	camera_forward.y = 0.0
+	camera_forward = camera_forward.normalized()
+	var camera_right := camera_pivot.global_basis.x
+	camera_right.y = 0.0
+	camera_right = camera_right.normalized()
+	var direction := camera_right * input_dir.x + camera_forward * -input_dir.y
+	if direction.length() > 1.0:
+		direction = direction.normalized()
 	if driving:
 		vehicle_speed = move_toward(vehicle_speed, 12.0 if direction.length() > 0.05 else 0.0, delta * 10.0)
 		vehicle.velocity.x = direction.x * vehicle_speed
@@ -679,6 +743,8 @@ func _physics_process(delta: float) -> void:
 		else:
 			vehicle.velocity.y = 0
 		vehicle.move_and_slide()
+		vehicle.global_position.x = clampf(vehicle.global_position.x, -112.0, 112.0)
+		vehicle.global_position.z = clampf(vehicle.global_position.z, -112.0, 112.0)
 		camera_pivot.global_position = camera_pivot.global_position.lerp(vehicle.global_position, delta * 5.0)
 	else:
 		var walk_speed := PLAYER_SPEED * (1.55 if sprint_held else 1.0)
@@ -691,6 +757,8 @@ func _physics_process(delta: float) -> void:
 		else:
 			player.velocity.y = 0
 		player.move_and_slide()
+		player.global_position.x = clampf(player.global_position.x, -112.0, 112.0)
+		player.global_position.z = clampf(player.global_position.z, -112.0, 112.0)
 		camera_pivot.global_position = camera_pivot.global_position.lerp(player.global_position, delta * 5.0)
 
 func _toggle_vehicle() -> void:
@@ -773,7 +841,23 @@ func _update_hud() -> void:
 		if campaign_complete:
 			mission_label.text = "CAMPAIGN COMPLETE\nExplore Sopore in free roam."
 		else:
-			mission_label.text = "MISSION %d/7: %s\n%s" % [mission_index + 1, mission_names[mission_index], mission_objectives[mission_index]]
+			mission_label.text = "MISSION %d/7: %s\n%s\n%s" % [mission_index + 1, mission_names[mission_index], mission_objectives[mission_index], _mission_progress_text()]
+
+func _mission_progress_text() -> String:
+	match mission_index:
+		1:
+			return "Apple crates: %d/5" % apples_collected
+		2:
+			return "Town checkpoints: %d/4" % route_stops_found
+		3:
+			return "Delivery timer: %d sec" % ceili(mission_time_remaining)
+		4:
+			return "River clues: %d/3" % clues_found
+		5:
+			return "Orchard gates: %d/3" % orchard_gates_found
+		6:
+			return "Festival ribbons: %d/3" % festival_tokens_found
+	return "Reach the gold marker to continue"
 
 func _material(color: Color) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
