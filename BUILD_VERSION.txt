@@ -1,0 +1,6 @@
+GTA Kashmir — Android debug candidate
+Build date: 2026-12-26
+Engine: Godot 4.3
+Target: Android, landscape, GL Compatibility
+
+This build packages the current playable prototype. It is not a claim of production completion or parity with Indian Bikes Driving 3D. Automated CI validates project loading, the scripted seven-mission flow, and APK export; it does not validate visual fidelity or physical-device performance.
