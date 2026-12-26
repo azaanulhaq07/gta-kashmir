@@ -14,3 +14,12 @@ Project foundation created. The game is not yet a finished or installable APK.
 
 ## Build target
 Android first. Windows editor builds may be used for development and testing.
+
+
+## Current playable objectives
+- Mission 2: collect five apple crates in the mandi.
+- Mission 3: visit four town checkpoints.
+- Mission 5: find three riverfront clues.
+- Mission 6: pass through three orchard gates.
+- Mission 7: collect three festival ribbons.
+- On-foot RUN button adds a temporary movement boost. These are prototype mechanics and still require device testing.

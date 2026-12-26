@@ -23,6 +23,10 @@ var pedestrians: Array[Node3D] = []
 var pedestrian_velocities: Array[Vector3] = []
 var apples_collected := 0
 var clues_found := 0
+var route_stops_found := 0
+var orchard_gates_found := 0
+var festival_tokens_found := 0
+var sprint_held := false
 var touch_inputs := {"up": false, "down": false, "left": false, "right": false}
 var mission_names := [
 	"Back in Sopore",
@@ -283,6 +287,32 @@ func _build_players() -> void:
 		body_visual.position.y = 0.95
 		body_visual.material_override = _material(jacket_colors[i])
 		player.add_child(body_visual)
+		# Simple layered limbs give each friend a readable human silhouette.
+		for side in [-1.0, 1.0]:
+			var arm := MeshInstance3D.new()
+			var arm_mesh := CapsuleMesh.new()
+			arm_mesh.radius = 0.13
+			arm_mesh.height = 0.82
+			arm.mesh = arm_mesh
+			arm.position = Vector3(side * 0.43, 1.02, 0)
+			arm.rotation_degrees.z = side * -12.0
+			arm.material_override = _material(jacket_colors[i].darkened(0.12))
+			player.add_child(arm)
+			var leg := MeshInstance3D.new()
+			var leg_mesh := CapsuleMesh.new()
+			leg_mesh.radius = 0.16
+			leg_mesh.height = 0.72
+			leg.mesh = leg_mesh
+			leg.position = Vector3(side * 0.19, 0.35, 0)
+			leg.material_override = _material(Color(0.16, 0.19, 0.23))
+			player.add_child(leg)
+			var shoe := MeshInstance3D.new()
+			var shoe_mesh := BoxMesh.new()
+			shoe_mesh.size = Vector3(0.34, 0.16, 0.48)
+			shoe.mesh = shoe_mesh
+			shoe.position = Vector3(side * 0.19, 0.09, -0.06)
+			shoe.material_override = _material(Color(0.08, 0.08, 0.09))
+			player.add_child(shoe)
 
 		var head := MeshInstance3D.new()
 		var head_mesh := SphereMesh.new()
@@ -437,6 +467,27 @@ func _build_mission_pickups() -> void:
 	]
 	for i in range(clue_spots.size()):
 		_make_pickup("River Clue %02d" % i, clue_spots[i], Color(0.2, 0.85, 0.95), "clue")
+	# Mission 3: four town route checkpoints.
+	var route_spots := [
+		Vector3(-38, 0.8, -32), Vector3(28, 0.8, -24),
+		Vector3(38, 0.8, 32), Vector3(-18, 0.8, 58)
+	]
+	for i in range(route_spots.size()):
+		_make_pickup("Town Route %02d" % i, route_spots[i], Color(0.95, 0.72, 0.18), "route")
+	# Mission 6: pass through three orchard gates in sequence.
+	var orchard_spots := [
+		Vector3(55, 0.8, 54), Vector3(82, 0.8, 82),
+		Vector3(110, 0.8, 48)
+	]
+	for i in range(orchard_spots.size()):
+		_make_pickup("Orchard Gate %02d" % i, orchard_spots[i], Color(0.35, 0.9, 0.35), "orchard")
+	# Mission 7: collect three festival ribbons around the square.
+	var festival_spots := [
+		Vector3(-5, 0.8, 65), Vector3(12, 0.8, 78),
+		Vector3(24, 0.8, 65)
+	]
+	for i in range(festival_spots.size()):
+		_make_pickup("Festival Ribbon %02d" % i, festival_spots[i], Color(0.95, 0.35, 0.75), "festival")
 
 func _make_pickup(label_text: String, pos: Vector3, color: Color, kind: String) -> void:
 	var pickup := Area3D.new()
@@ -468,6 +519,18 @@ func _on_pickup_entered(body: Node3D, pickup: Area3D, kind: String) -> void:
 		clues_found += 1
 		pickup.queue_free()
 		hint_label.text = "River clues found: %d/3" % clues_found
+	elif kind == "route" and mission_index == 2:
+		route_stops_found += 1
+		pickup.queue_free()
+		hint_label.text = "Town route stops: %d/4" % route_stops_found
+	elif kind == "orchard" and mission_index == 5:
+		orchard_gates_found += 1
+		pickup.queue_free()
+		hint_label.text = "Orchard gates passed: %d/3" % orchard_gates_found
+	elif kind == "festival" and mission_index == 6:
+		festival_tokens_found += 1
+		pickup.queue_free()
+		hint_label.text = "Festival ribbons collected: %d/3" % festival_tokens_found
 	_update_hud()
 
 func _build_camera() -> void:
@@ -543,6 +606,15 @@ func _build_hud() -> void:
 	drive_button.pressed.connect(_toggle_vehicle)
 	root.add_child(drive_button)
 
+	var sprint_button := Button.new()
+	sprint_button.text = "RUN"
+	sprint_button.custom_minimum_size = Vector2(92, 52)
+	sprint_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	sprint_button.position = Vector2(-222, -158)
+	sprint_button.button_down.connect(func(): sprint_held = true)
+	sprint_button.button_up.connect(func(): sprint_held = false)
+	root.add_child(sprint_button)
+
 	var help_button := Button.new()
 	help_button.text = "HELP"
 	help_button.custom_minimum_size = Vector2(92, 52)
@@ -609,8 +681,9 @@ func _physics_process(delta: float) -> void:
 		vehicle.move_and_slide()
 		camera_pivot.global_position = camera_pivot.global_position.lerp(vehicle.global_position, delta * 5.0)
 	else:
-		player.velocity.x = direction.x * PLAYER_SPEED
-		player.velocity.z = direction.z * PLAYER_SPEED
+		var walk_speed := PLAYER_SPEED * (1.55 if sprint_held else 1.0)
+		player.velocity.x = direction.x * walk_speed
+		player.velocity.z = direction.z * walk_speed
 		if direction.length() > 0.05:
 			player.rotation.y = lerp_angle(player.rotation.y, atan2(direction.x, direction.z), delta * PLAYER_TURN_SPEED)
 		if not player.is_on_floor():
@@ -659,8 +732,17 @@ func _on_mission_area_entered(body: Node3D, marker_index: int) -> void:
 	if mission_index == 1 and apples_collected < 5:
 		hint_label.text = "Find all five glowing apple crates around the mandi first (%d/5)." % apples_collected
 		return
+	if mission_index == 2 and route_stops_found < 4:
+		hint_label.text = "Visit all four town checkpoints first (%d/4)." % route_stops_found
+		return
 	if mission_index == 4 and clues_found < 3:
 		hint_label.text = "Search the riverfront for all three clues first (%d/3)." % clues_found
+		return
+	if mission_index == 5 and orchard_gates_found < 3:
+		hint_label.text = "Pass through all three orchard gates first (%d/3)." % orchard_gates_found
+		return
+	if mission_index == 6 and festival_tokens_found < 3:
+		hint_label.text = "Collect all three festival ribbons first (%d/3)." % festival_tokens_found
 		return
 	mission_complete = true
 	var completed_marker := get_node_or_null("MissionMarker_%02d" % mission_index)

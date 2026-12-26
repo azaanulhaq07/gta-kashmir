@@ -15,11 +15,11 @@ Four same-age friends. Two are brothers; the other two are close friends. The pl
 ## Campaign outline
 1. **Back in Sopore** — reunite the group and explore the riverfront.
 2. **Mandi Mayhem** — help a trader recover a mixed-up shipment before the market closes.
-3. **Four Routes, One Plan** — use all four characters to coordinate a town-wide scavenger challenge.
+3. **Four Routes, One Plan** — visit four checkpoints around Sopore and use character switching to keep the team moving.
 4. **The Midnight Delivery** — an arcade-style timed delivery across the town.
 5. **Signal by the River** — follow a trail of clues to locate a lost keepsake.
-6. **Orchard Switchback** — a countryside driving challenge to deliver an urgent message.
-7. **The Sopore Showdown** — a friendly town festival finale with driving, exploration and teamwork challenges.
+6. **Orchard Switchback** — pass through three orchard route gates before reaching the viewpoint.
+7. **The Sopore Showdown** — collect three festival ribbons around the square to complete the team challenge.
 
 ## Visual target
 Stylized 3D with readable silhouettes, warm lighting, recognizable Kashmiri architectural cues, optimized geometry and compressed textures. Aim for a small Android download; final size must be measured from actual release builds.
