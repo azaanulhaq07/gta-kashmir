@@ -2,13 +2,17 @@ extends Node3D
 
 const PLAYER_SPEED := 7.0
 const PLAYER_TURN_SPEED := 8.0
+const GRAVITY := 22.0
 
 var players: Array[CharacterBody3D] = []
 var active_player := 0
 var camera_pivot: Node3D
 var hud_label: Label
 var mission_label: Label
+var hint_label: Label
 var mission_index := 0
+var mission_complete := false
+var touch_inputs := {"up": false, "down": false, "left": false, "right": false}
 var mission_names := [
 	"Back in Sopore",
 	"Mandi Mayhem",
@@ -18,12 +22,30 @@ var mission_names := [
 	"Orchard Switchback",
 	"The Sopore Showdown"
 ]
-var move_vector := Vector2.ZERO
+var mission_objectives := [
+	"Meet your friends at the Jhelum riverfront.",
+	"Reach the apple mandi and find the mixed-up shipment.",
+	"Visit the four marked spots around the town.",
+	"Take the delivery to the market square before time runs out.",
+	"Follow the river path to find the lost keepsake.",
+	"Reach the orchard viewpoint on the outskirts.",
+	"Get to the town festival and finish the team challenge."
+]
+var mission_positions := [
+	Vector3(-58, 0, 32),
+	Vector3(12, 0, -48),
+	Vector3(34, 0, 25),
+	Vector3(-28, 0, -72),
+	Vector3(-62, 0, -48),
+	Vector3(78, 0, 62),
+	Vector3(8, 0, 72)
+]
 
 func _ready() -> void:
 	_setup_input()
 	_build_world()
 	_build_players()
+	_build_mission_markers()
 	_build_camera()
 	_build_hud()
 	_update_hud()
@@ -48,14 +70,14 @@ func _build_world() -> void:
 	env.sky = Sky.new()
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.72, 0.78, 0.84)
-	env.ambient_light_energy = 0.65
+	env.ambient_light_energy = 0.7
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	world_env.environment = env
 	add_child(world_env)
 
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-48, -32, 0)
-	sun.light_energy = 1.15
+	sun.light_energy = 1.2
 	add_child(sun)
 
 	_make_box("Ground", Vector3(0, -0.6, 0), Vector3(230, 1, 230), Color(0.36, 0.48, 0.31))
@@ -63,6 +85,7 @@ func _build_world() -> void:
 	_make_box("River Road", Vector3(-45, 0.02, 0), Vector3(9, 0.12, 220), Color(0.24, 0.25, 0.25))
 	_make_box("Market Road", Vector3(5, 0.02, 0), Vector3(10, 0.12, 170), Color(0.28, 0.28, 0.27))
 	_make_box("Cross Street", Vector3(10, 0.03, 18), Vector3(120, 0.13, 8), Color(0.29, 0.29, 0.28))
+	_make_box("South Road", Vector3(18, 0.03, 68), Vector3(115, 0.13, 8), Color(0.29, 0.29, 0.28))
 	_make_bridge()
 
 	for i in range(12):
@@ -71,14 +94,16 @@ func _build_world() -> void:
 		_make_building(Vector3(-8, 0, z + 4), Vector3(13, 8 + float(i % 2), 11), Color(0.67, 0.56, 0.45))
 		_make_building(Vector3(22, 0, z - 3), Vector3(15, 6 + float(i % 4), 12), Color(0.76, 0.69, 0.56))
 
-	for i in range(24):
+	for i in range(36):
 		var x := 48.0 + float(i % 6) * 10.0
-		var z := -88.0 + float(i / 6) * 48.0
+		var z := -88.0 + float(i / 6) * 31.0
 		_make_tree(Vector3(x, 0, z))
 
+	_make_market_stalls()
 	_make_sign(Vector3(4, 3.8, -12), "SOPORE MARKET")
 	_make_sign(Vector3(-42, 3.8, 34), "JHELUM RIVERFRONT")
 	_make_sign(Vector3(67, 3.8, 55), "APPLE ORCHARDS")
+	_make_box("Festival Square", Vector3(8, 0.08, 72), Vector3(38, 0.18, 24), Color(0.58, 0.48, 0.34))
 
 func _make_box(label: String, pos: Vector3, size: Vector3, color: Color) -> StaticBody3D:
 	var body := StaticBody3D.new()
@@ -99,7 +124,7 @@ func _make_box(label: String, pos: Vector3, size: Vector3, color: Color) -> Stat
 	return body
 
 func _make_building(pos: Vector3, size: Vector3, color: Color) -> void:
-	var body := _make_box("Town Building", pos + Vector3(0, size.y * 0.5, 0), size, color)
+	var body := _make_box("Sopore Shop or House", pos + Vector3(0, size.y * 0.5, 0), size, color)
 	var roof := MeshInstance3D.new()
 	var roof_mesh := BoxMesh.new()
 	roof_mesh.size = Vector3(size.x + 0.5, 0.5, size.z + 0.5)
@@ -107,6 +132,14 @@ func _make_building(pos: Vector3, size: Vector3, color: Color) -> void:
 	roof.material_override = _material(color.darkened(0.25))
 	roof.position = Vector3(0, size.y * 0.5 + 0.25, 0)
 	body.add_child(roof)
+	# A contrasting front panel gives the simple buildings visible shopfronts.
+	var front := MeshInstance3D.new()
+	var front_mesh := BoxMesh.new()
+	front_mesh.size = Vector3(size.x * 0.42, size.y * 0.48, 0.12)
+	front.mesh = front_mesh
+	front.material_override = _material(Color(0.28, 0.22, 0.17))
+	front.position = Vector3(0, -size.y * 0.08, size.z * 0.5 + 0.07)
+	body.add_child(front)
 
 func _make_tree(pos: Vector3) -> void:
 	var trunk := MeshInstance3D.new()
@@ -132,6 +165,12 @@ func _make_bridge() -> void:
 	for side in [-1.0, 1.0]:
 		_make_box("Bridge Rail", Vector3(-65, 2.4, side * 3), Vector3(34, 1.2, 0.35), Color(0.28, 0.19, 0.13))
 
+func _make_market_stalls() -> void:
+	for i in range(5):
+		var stall_pos := Vector3(-2.0 + float(i) * 5.0, 0, -4)
+		_make_box("Market Stall Counter", stall_pos + Vector3(0, 0.65, 0), Vector3(3.8, 1.3, 2.0), Color(0.48, 0.29, 0.16))
+		_make_box("Market Stall Canopy", stall_pos + Vector3(0, 2.0, 0), Vector3(4.2, 0.25, 2.5), [Color(0.68, 0.2, 0.16), Color(0.2, 0.42, 0.32), Color(0.78, 0.62, 0.25)][i % 3])
+
 func _make_sign(pos: Vector3, words: String) -> void:
 	var sign := Label3D.new()
 	sign.text = words
@@ -142,106 +181,201 @@ func _make_sign(pos: Vector3, words: String) -> void:
 	add_child(sign)
 
 func _build_players() -> void:
-	var colors := [Color(0.18, 0.42, 0.78), Color(0.75, 0.28, 0.2), Color(0.25, 0.62, 0.38), Color(0.68, 0.52, 0.18)]
-	var names := ["Brother One", "Brother Two", "Friend Three", "Friend Four"]
+	var jacket_colors := [Color(0.18, 0.42, 0.78), Color(0.75, 0.28, 0.2), Color(0.25, 0.62, 0.38), Color(0.68, 0.52, 0.18)]
+	var names := ["Ayaan (Brother)", "Danish (Brother)", "Sameer (Friend)", "Rafi (Friend)"]
 	for i in range(4):
 		var player := CharacterBody3D.new()
 		player.name = names[i]
-		player.position = Vector3(-5.0 + float(i) * 2.0, 1.0, 8.0)
-		var visual := MeshInstance3D.new()
-		var capsule := CapsuleMesh.new()
-		capsule.radius = 0.48
-		capsule.height = 1.9
-		visual.mesh = capsule
-		visual.material_override = _material(colors[i])
-		player.add_child(visual)
+		player.position = Vector3(-3.0 + float(i) * 2.0, 0.05, 8.0)
+		var body_visual := MeshInstance3D.new()
+		var body_mesh := CapsuleMesh.new()
+		body_mesh.radius = 0.39
+		body_mesh.height = 1.45
+		body_visual.mesh = body_mesh
+		body_visual.position.y = 0.95
+		body_visual.material_override = _material(jacket_colors[i])
+		player.add_child(body_visual)
+
+		var head := MeshInstance3D.new()
+		var head_mesh := SphereMesh.new()
+		head_mesh.radius = 0.25
+		head_mesh.height = 0.5
+		head.mesh = head_mesh
+		head.position = Vector3(0, 1.82, 0)
+		head.material_override = _material(Color(0.68, 0.48, 0.34))
+		player.add_child(head)
+
 		var collision := CollisionShape3D.new()
 		var shape := CapsuleShape3D.new()
-		shape.radius = 0.48
-		shape.height = 1.9
+		shape.radius = 0.4
+		shape.height = 1.85
 		collision.shape = shape
+		collision.position.y = 0.92
 		player.add_child(collision)
 		add_child(player)
 		players.append(player)
 		player.visible = i == 0
 
+func _build_mission_markers() -> void:
+	for i in range(mission_positions.size()):
+		var marker := Area3D.new()
+		marker.name = "MissionMarker_%02d" % i
+		marker.position = mission_positions[i]
+		marker.monitoring = true
+		var collision := CollisionShape3D.new()
+		var sphere := SphereShape3D.new()
+		sphere.radius = 5.0
+		collision.shape = sphere
+		marker.add_child(collision)
+
+		var ring := MeshInstance3D.new()
+		var ring_mesh := CylinderMesh.new()
+		ring_mesh.top_radius = 2.1
+		ring_mesh.bottom_radius = 2.1
+		ring_mesh.height = 0.18
+		ring.mesh = ring_mesh
+		ring.position.y = 0.12
+		ring.material_override = _material(Color(0.95, 0.72, 0.18))
+		marker.add_child(ring)
+
+		var beacon := MeshInstance3D.new()
+		var beacon_mesh := SphereMesh.new()
+		beacon_mesh.radius = 0.55
+		beacon_mesh.height = 1.1
+		beacon.mesh = beacon_mesh
+		beacon.position.y = 2.2
+		beacon.material_override = _material(Color(1.0, 0.82, 0.22))
+		marker.add_child(beacon)
+		marker.body_entered.connect(_on_mission_area_entered.bind(i))
+		add_child(marker)
+		marker.visible = i == mission_index
+
 func _build_camera() -> void:
 	camera_pivot = Node3D.new()
 	add_child(camera_pivot)
 	var camera := Camera3D.new()
-	camera.position = Vector3(0, 8, 11)
+	camera.position = Vector3(0, 7, 10)
 	camera.rotation_degrees = Vector3(-28, 0, 0)
 	camera.fov = 72
 	camera.current = true
 	camera_pivot.add_child(camera)
+	camera_pivot.global_position = players[active_player].global_position
 
 func _build_hud() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
+	var root := Control.new()
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(root)
+
 	var panel := PanelContainer.new()
 	panel.position = Vector2(18, 18)
-	panel.custom_minimum_size = Vector2(380, 88)
-	layer.add_child(panel)
+	panel.custom_minimum_size = Vector2(390, 104)
+	root.add_child(panel)
 	var column := VBoxContainer.new()
 	panel.add_child(column)
 	hud_label = Label.new()
 	column.add_child(hud_label)
 	mission_label = Label.new()
+	mission_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(mission_label)
+	hint_label = Label.new()
+	hint_label.text = "Explore Sopore • Reach the gold marker to continue"
+	panel.add_child(hint_label)
+
+	_add_hold_button(root, "▲", Vector2(112, -206), "up")
+	_add_hold_button(root, "▼", Vector2(112, -92), "down")
+	_add_hold_button(root, "◀", Vector2(28, -149), "left")
+	_add_hold_button(root, "▶", Vector2(196, -149), "right")
 
 	var switch_button := Button.new()
-	switch_button.text = "SWITCH CHARACTER"
-	switch_button.position = Vector2(18, 122)
-	switch_button.custom_minimum_size = Vector2(210, 54)
+	switch_button.text = "SWITCH"
+	switch_button.custom_minimum_size = Vector2(128, 62)
+	switch_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	switch_button.position = Vector2(-154, -88)
 	switch_button.pressed.connect(_switch_character)
-	layer.add_child(switch_button)
+	root.add_child(switch_button)
 
-	var next_button := Button.new()
-	next_button.text = "NEXT MISSION"
-	next_button.position = Vector2(18, 184)
-	next_button.custom_minimum_size = Vector2(210, 54)
-	next_button.pressed.connect(_advance_mission)
-	layer.add_child(next_button)
+	var help_button := Button.new()
+	help_button.text = "HELP"
+	help_button.custom_minimum_size = Vector2(92, 52)
+	help_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	help_button.position = Vector2(-118, -158)
+	help_button.pressed.connect(_show_help)
+	root.add_child(help_button)
+
+func _add_hold_button(parent: Control, caption: String, offset: Vector2, direction: String) -> void:
+	var button := Button.new()
+	button.text = caption
+	button.custom_minimum_size = Vector2(78, 78)
+	button.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	button.position = offset
+	button.button_down.connect(func(): _set_touch_input(direction, true))
+	button.button_up.connect(func(): _set_touch_input(direction, false))
+	parent.add_child(button)
+
+func _set_touch_input(direction: String, pressed: bool) -> void:
+	touch_inputs[direction] = pressed
 
 func _physics_process(delta: float) -> void:
 	if players.is_empty():
 		return
 	var player := players[active_player]
-	var input_dir := Vector2(
+	var keyboard_dir := Vector2(
 		Input.get_action_strength("move_right") - Input.get_action_strength("move_left"),
 		Input.get_action_strength("move_back") - Input.get_action_strength("move_forward")
 	)
-	if input_dir.length() > 1:
+	var touch_dir := Vector2(
+		float(touch_inputs["right"]) - float(touch_inputs["left"]),
+		float(touch_inputs["down"]) - float(touch_inputs["up"])
+	)
+	var input_dir := keyboard_dir + touch_dir
+	if input_dir.length() > 1.0:
 		input_dir = input_dir.normalized()
 	var direction := Vector3(input_dir.x, 0, input_dir.y)
 	player.velocity.x = direction.x * PLAYER_SPEED
 	player.velocity.z = direction.z * PLAYER_SPEED
 	if direction.length() > 0.05:
 		player.rotation.y = lerp_angle(player.rotation.y, atan2(direction.x, direction.z), delta * PLAYER_TURN_SPEED)
-	player.velocity.y -= 20.0 * delta
+	if not player.is_on_floor():
+		player.velocity.y -= GRAVITY * delta
+	else:
+		player.velocity.y = 0
 	player.move_and_slide()
-	camera_pivot.global_position = camera_pivot.global_position.lerp(player.global_position, delta * 5)
+	camera_pivot.global_position = camera_pivot.global_position.lerp(player.global_position, delta * 5.0)
 
 func _switch_character() -> void:
 	var old_position := players[active_player].global_position
 	players[active_player].visible = false
 	active_player = (active_player + 1) % players.size()
 	players[active_player].global_position = old_position
+	players[active_player].velocity = Vector3.ZERO
 	players[active_player].visible = true
 	_update_hud()
 
-func _advance_mission() -> void:
-	mission_index = (mission_index + 1) % mission_names.size()
+func _on_mission_area_entered(body: Node3D, marker_index: int) -> void:
+	if marker_index != mission_index or mission_complete:
+		return
+	if body != players[active_player]:
+		return
+	mission_complete = true
+	hint_label.text = "Mission complete! Your next objective is unlocked."
+	mission_index += 1
+	if mission_index >= mission_names.size():
+		mission_index = mission_names.size() - 1
+		hint_label.text = "Campaign chapter complete — thanks for exploring Sopore!"
+	else:
+		var next_marker := get_node_or_null("MissionMarker_%02d" % mission_index)
+		if next_marker:
+			next_marker.visible = true
+	mission_complete = false
 	_update_hud()
+
+func _show_help() -> void:
+	hint_label.text = "Use the left controls to walk. SWITCH changes friend. Reach the gold marker."
 
 func _update_hud() -> void:
 	if hud_label:
 		hud_label.text = "GTA KASHMIR  |  " + players[active_player].name
 	if mission_label:
-		mission_label.text = "MISSION: " + mission_names[mission_index]
-
-func _material(color: Color) -> StandardMaterial3D:
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color
-	material.roughness = 0.92
-	return material
+		mission_label.text = "MISSION %d/7: %s\n%s" % [mission_index + 1, mission_names[mission_index], mission_objectives[mission_index]]
