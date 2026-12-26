@@ -39,6 +39,9 @@ var audio_muted := false
 var campaign_points := 0
 var pickups_by_kind := {"apple": [], "clue": [], "route": [], "orchard": [], "festival": []}
 var reset_dialog: ConfirmationDialog
+var nearby_pedestrian: Node3D
+var npc_dialogue_counts: Array[int] = []
+var interaction_button: Button
 var save_path := "user://gta_kashmir_save.cfg"
 var sprint_held := false
 var touch_inputs := {"up": false, "down": false, "left": false, "right": false}
@@ -373,6 +376,23 @@ func _build_players() -> void:
 		head.position = Vector3(0, 1.82, 0)
 		head.material_override = _material(Color(0.68, 0.48, 0.34))
 		player.add_child(head)
+		var hair := MeshInstance3D.new()
+		var hair_mesh := SphereMesh.new()
+		hair_mesh.radius = 0.255
+		hair_mesh.height = 0.24
+		hair.mesh = hair_mesh
+		hair.position = Vector3(0, 2.01, 0.015)
+		hair.material_override = _material(Color(0.12 + float(i) * 0.025, 0.09, 0.07))
+		player.add_child(hair)
+		for eye_side in [-1.0, 1.0]:
+			var eye := MeshInstance3D.new()
+			var eye_mesh := SphereMesh.new()
+			eye_mesh.radius = 0.035
+			eye_mesh.height = 0.07
+			eye.mesh = eye_mesh
+			eye.position = Vector3(eye_side * 0.095, 1.86, -0.218)
+			eye.material_override = _material(Color(0.08, 0.07, 0.06))
+			player.add_child(eye)
 
 		var collision := CollisionShape3D.new()
 		var shape := CapsuleShape3D.new()
@@ -418,8 +438,26 @@ func _build_pedestrians() -> void:
 		head.position.y = 1.65
 		head.material_override = _material(Color(0.68, 0.48, 0.34))
 		person.add_child(head)
+		for side in [-1.0, 1.0]:
+			var arm := MeshInstance3D.new()
+			var arm_mesh := CapsuleMesh.new()
+			arm_mesh.radius = 0.105
+			arm_mesh.height = 0.72
+			arm.mesh = arm_mesh
+			arm.position = Vector3(side * 0.34, 0.82, 0)
+			arm.material_override = _material(colors[i % colors.size()].darkened(0.1))
+			person.add_child(arm)
+			var leg := MeshInstance3D.new()
+			var leg_mesh := CapsuleMesh.new()
+			leg_mesh.radius = 0.13
+			leg_mesh.height = 0.62
+			leg.mesh = leg_mesh
+			leg.position = Vector3(side * 0.15, 0.28, 0)
+			leg.material_override = _material(Color(0.16, 0.18, 0.2))
+			person.add_child(leg)
 		add_child(person)
 		pedestrians.append(person)
+		npc_dialogue_counts.append(0)
 		var speed := 0.55 if i % 2 == 0 else -0.55
 		pedestrian_velocities.append(Vector3(speed, 0, 0))
 
@@ -430,6 +468,7 @@ func _process(delta: float) -> void:
 		var offset: Vector3 = target - current
 		map_label.text = "OBJECTIVE  %s  |  %dm" % [_zone_name(target), int(Vector2(offset.x, offset.z).length())]
 	animation_clock += delta
+	_update_nearby_pedestrian()
 	for i in range(players.size()):
 		var moving := players[i].velocity.length() > 0.8 and players[i].visible
 		var swing := sin(animation_clock * (11.0 if sprint_held else 8.0)) * (0.48 if moving else 0.025)
@@ -511,6 +550,31 @@ func _build_vehicle() -> void:
 			wheel.position = Vector3(x, 0.42, z)
 			wheel.material_override = _material(Color(0.08, 0.08, 0.08))
 			vehicle.add_child(wheel)
+	var front_bumper := MeshInstance3D.new()
+	var bumper_mesh := BoxMesh.new()
+	bumper_mesh.size = Vector3(2.08, 0.18, 0.18)
+	front_bumper.mesh = bumper_mesh
+	front_bumper.position = Vector3(0, 0.48, -1.88)
+	front_bumper.material_override = _material(Color(0.12, 0.13, 0.14))
+	vehicle.add_child(front_bumper)
+	var rear_bumper := MeshInstance3D.new()
+	rear_bumper.mesh = bumper_mesh
+	rear_bumper.position = Vector3(0, 0.48, 1.88)
+	rear_bumper.material_override = _material(Color(0.12, 0.13, 0.14))
+	vehicle.add_child(rear_bumper)
+	for side in [-1.0, 1.0]:
+		var headlight := MeshInstance3D.new()
+		var light_mesh := BoxMesh.new()
+		light_mesh.size = Vector3(0.42, 0.2, 0.08)
+		headlight.mesh = light_mesh
+		headlight.position = Vector3(side * 0.67, 0.91, -1.88)
+		headlight.material_override = _material(Color(1.0, 0.88, 0.58))
+		vehicle.add_child(headlight)
+		var taillight := MeshInstance3D.new()
+		taillight.mesh = light_mesh
+		taillight.position = Vector3(side * 0.67, 0.91, 1.88)
+		taillight.material_override = _material(Color(0.78, 0.08, 0.06))
+		vehicle.add_child(taillight)
 	var collision := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
 	shape.size = Vector3(2.0, 1.35, 3.7)
@@ -720,6 +784,15 @@ func _build_hud() -> void:
 	sprint_button.button_up.connect(func(): sprint_held = false)
 	root.add_child(sprint_button)
 
+	interaction_button = Button.new()
+	interaction_button.text = "TALK"
+	interaction_button.custom_minimum_size = Vector2(104, 54)
+	interaction_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	interaction_button.position = Vector2(-118, -226)
+	interaction_button.disabled = true
+	interaction_button.pressed.connect(_talk_to_nearest_pedestrian)
+	root.add_child(interaction_button)
+
 	var help_button := Button.new()
 	help_button.text = "HELP"
 	help_button.custom_minimum_size = Vector2(92, 52)
@@ -797,6 +870,48 @@ func _add_hold_button(parent: Control, caption: String, offset: Vector2, directi
 
 func _set_touch_input(direction: String, pressed: bool) -> void:
 	touch_inputs[direction] = pressed
+
+func _update_nearby_pedestrian() -> void:
+	if pedestrians.is_empty() or players.is_empty() or driving:
+		nearby_pedestrian = null
+		if interaction_button:
+			interaction_button.disabled = true
+			interaction_button.text = "TALK"
+		return
+	var player_position: Vector3 = players[active_player].global_position
+	var best_distance := 4.8
+	var best_person: Node3D = null
+	for person in pedestrians:
+		var distance := Vector2(person.global_position.x - player_position.x, person.global_position.z - player_position.z).length()
+		if distance < best_distance:
+			best_distance = distance
+			best_person = person
+	nearby_pedestrian = best_person
+	if interaction_button:
+		interaction_button.disabled = nearby_pedestrian == null
+		interaction_button.text = "TALK" if nearby_pedestrian == null else "TALK ✓"
+
+func _talk_to_nearest_pedestrian() -> void:
+	if nearby_pedestrian == null or not is_instance_valid(nearby_pedestrian):
+		hint_label.text = "Move closer to someone in town to talk."
+		return
+	var index := pedestrians.find(nearby_pedestrian)
+	if index < 0:
+		return
+	var conversations := [
+		["Welcome back! The riverfront is lovely today.", "The market gets busy before sunset.", "Have a good walk around Sopore!"],
+		["Fresh kehwa makes a cold day better.", "The apple mandi is lively this season.", "Keep the river path clean, please."],
+		["The bridge is a good shortcut to the promenade.", "I saw your friends near the market.", "Good luck with your town challenge!"],
+		["These streets have stories in every corner.", "The orchard road is beautiful in autumn.", "See you around!"],
+		["A delivery is expected at the market square.", "Watch for cyclists near the river.", "Thanks for stopping to chat."],
+		["The Jhelum is calm this morning.", "There are clues hidden along the promenade.", "Enjoy the fresh air!"],
+		["The festival square is being decorated.", "Your team seems ready for the challenge.", "Hope you enjoy the celebration!"],
+		["The orchards look wonderful after the rain.", "Take the outer path for a nice view.", "Safe travels, friend!"]
+	]
+	var line_index: int = npc_dialogue_counts[index] % conversations[index].size()
+	hint_label.text = "Townsperson: %s" % conversations[index][line_index]
+	npc_dialogue_counts[index] += 1
+	_play_chime(580.0 + float(index) * 35.0)
 
 func _physics_process(delta: float) -> void:
 	if players.is_empty():
