@@ -17,3 +17,11 @@ Imported model files in this repository:
 - `assets/3d/vegetation/woodland_trees.glb` — `arvores_mata.glb`
 
 The models are low-poly game assets. They are not presented as photorealistic or Kashmir-specific models; they are a first replacement of the block-only placeholders while the Sopore-specific environment is developed further.
+
+
+## Rigged characters and town pedestrians
+- Source: Kayque Rotondo, [Low Poly Characters: Rigged & Animated 3D People](https://github.com/kayquer/low-poly-characters-rigged-animated).
+- License: CC0 1.0 (public domain dedication); the source repository identifies these GLB assets as CC0.
+- Imported playable models: rally_driver_man_01 through rally_driver_man_04.
+- Imported pedestrian models: crowd_spectator_man_green_jacket_jeans, crowd_spectator_man_white_tshirt_beard, crowd_spectator_old_man_straw_hat, crowd_spectator_old_woman_headscarf.
+- These are generic stylized low-poly assets, not custom Kashmir-specific character designs.

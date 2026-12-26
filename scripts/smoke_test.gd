@@ -32,6 +32,32 @@ func _run_smoke_test() -> void:
 			quit(1)
 			return
 
+	var required_character_assets := [
+		"res://assets/characters/player_1.glb",
+		"res://assets/characters/player_2.glb",
+		"res://assets/characters/player_3.glb",
+		"res://assets/characters/player_4.glb",
+		"res://assets/characters/town_npc_1.glb",
+		"res://assets/characters/town_npc_2.glb",
+		"res://assets/characters/town_npc_3.glb",
+		"res://assets/characters/town_npc_4.glb"
+	]
+	for asset_path in required_character_assets:
+		if not ResourceLoader.exists(asset_path):
+			push_error("SMOKE TEST FAILED: missing rigged character asset " + asset_path)
+			quit(1)
+			return
+	var animators: Array = game.get("player_animation_players")
+	if animators.size() != 4:
+		push_error("SMOKE TEST FAILED: four rigged playable models were not configured")
+		quit(1)
+		return
+	for animator in animators:
+		if animator == null:
+			push_error("SMOKE TEST FAILED: a playable model has no AnimationPlayer")
+			quit(1)
+			return
+
 	var traffic: Array = game.get("traffic_cars")
 	if traffic.size() != 4:
 		push_error("SMOKE TEST FAILED: expected four traffic vehicles")

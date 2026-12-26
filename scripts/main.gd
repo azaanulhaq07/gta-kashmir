@@ -34,6 +34,7 @@ var traffic_cars: Array[Node3D] = []
 var traffic_speeds: Array[float] = []
 var tree_instance_counter := 0
 var imported_tree_count := 0
+var player_animation_players: Array[AnimationPlayer] = []
 var animation_clock := 0.0
 var last_autosave_second := -1
 var apples_collected := 0
@@ -474,7 +475,49 @@ func _make_sign(pos: Vector3, words: String) -> void:
 	sign.modulate = Color(1, 0.9, 0.68)
 	add_child(sign)
 
+func _find_animation_player(root: Node) -> AnimationPlayer:
+	if root is AnimationPlayer:
+		return root as AnimationPlayer
+	for child in root.get_children():
+		var found := _find_animation_player(child)
+		if found != null:
+			return found
+	return null
+
+func _play_character_animation(anim_player: AnimationPlayer, wanted: String) -> void:
+	if anim_player == null:
+		return
+	var names := anim_player.get_animation_list()
+	var selected := ""
+	for candidate in names:
+		if String(candidate).to_lower().contains(wanted):
+			selected = String(candidate)
+			break
+	if selected.is_empty() and wanted == "run":
+		for candidate in names:
+			if String(candidate).to_lower().contains("walk"):
+				selected = String(candidate)
+				break
+	if selected.is_empty():
+		for candidate in names:
+			if String(candidate).to_lower() != "reset":
+				selected = String(candidate)
+				break
+	if selected.is_empty():
+		return
+	var clip := anim_player.get_animation(selected)
+	if clip != null:
+		clip.loop_mode = Animation.LOOP_LINEAR
+	if anim_player.current_animation != selected:
+		anim_player.play(selected)
+
 func _build_players() -> void:
+	var model_paths := [
+		"res://assets/characters/player_1.glb",
+		"res://assets/characters/player_2.glb",
+		"res://assets/characters/player_3.glb",
+		"res://assets/characters/player_4.glb"
+	]
 	var jacket_colors := [Color(0.18, 0.42, 0.78), Color(0.75, 0.28, 0.2), Color(0.25, 0.62, 0.38), Color(0.68, 0.52, 0.18)]
 	var names := ["Ayaan (Brother)", "Danish (Brother)", "Sameer (Friend)", "Rafi (Friend)"]
 	for i in range(4):
@@ -553,6 +596,20 @@ func _build_players() -> void:
 		collision.shape = shape
 		collision.position.y = 0.92
 		player.add_child(collision)
+		var model_scene: PackedScene = load(model_paths[i]) as PackedScene
+		var model_animator: AnimationPlayer = null
+		if model_scene != null:
+			var model := model_scene.instantiate() as Node3D
+			if model != null:
+				model.name = "Rigged Friend Model"
+				model.scale = Vector3.ONE
+				for visual_child in player.get_children():
+					if visual_child is MeshInstance3D:
+						visual_child.visible = false
+				player.add_child(model)
+				model_animator = _find_animation_player(model)
+				_play_character_animation(model_animator, "idle")
+		player_animation_players.append(model_animator)
 		add_child(player)
 		players.append(player)
 		player_arm_nodes.append(character_arms)
@@ -560,6 +617,12 @@ func _build_players() -> void:
 		player.visible = i == 0
 
 func _build_pedestrians() -> void:
+	var npc_model_paths := [
+		"res://assets/characters/town_npc_1.glb",
+		"res://assets/characters/town_npc_2.glb",
+		"res://assets/characters/town_npc_3.glb",
+		"res://assets/characters/town_npc_4.glb"
+	]
 	var positions := [
 		Vector3(-2, 0.05, 12), Vector3(12, 0.05, 9),
 		Vector3(24, 0.05, 15), Vector3(-12, 0.05, -12),
@@ -611,6 +674,17 @@ func _build_pedestrians() -> void:
 			leg.material_override = _material(Color(0.16, 0.18, 0.2))
 			person.add_child(leg)
 			npc_legs.append(leg)
+		var npc_scene: PackedScene = load(npc_model_paths[i % npc_model_paths.size()]) as PackedScene
+		if npc_scene != null:
+			var npc_model := npc_scene.instantiate() as Node3D
+			if npc_model != null:
+				npc_model.name = "Rigged Townsperson Model"
+				npc_model.scale = Vector3.ONE
+				for visual_child in person.get_children():
+					if visual_child is MeshInstance3D:
+						visual_child.visible = false
+				person.add_child(npc_model)
+				_play_character_animation(_find_animation_player(npc_model), "idle")
 		add_child(person)
 		pedestrian_arm_nodes.append(npc_arms)
 		pedestrian_leg_nodes.append(npc_legs)
@@ -640,6 +714,9 @@ func _process(delta: float) -> void:
 		speed_label.text = "DRIVE  %02d km/h" % int(vehicle_speed * 3.6)
 	for i in range(players.size()):
 		var moving := players[i].velocity.length() > 0.8 and players[i].visible
+		if i < player_animation_players.size() and player_animation_players[i] != null:
+			var wanted_animation := "run" if moving and sprint_held else ("walk" if moving else "idle")
+			_play_character_animation(player_animation_players[i], wanted_animation)
 		var swing := sin(animation_clock * (11.0 if sprint_held else 8.0)) * (0.48 if moving else 0.025)
 		for j in range(2):
 			player_arm_nodes[i][j].rotation.x = -swing if j == 0 else swing
