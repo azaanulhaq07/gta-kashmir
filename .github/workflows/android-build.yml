@@ -37,7 +37,7 @@ jobs:
       - name: Run headless gameplay smoke test
         run: |
           set +e
-          godot --headless --path . --script res://scripts/smoke_test.gd > /tmp/godot-smoke.log 2>&1
+          timeout 180s godot --headless --path . --script res://scripts/smoke_test.gd > /tmp/godot-smoke.log 2>&1
           godot_status=$?
           set -e
           cat /tmp/godot-smoke.log
