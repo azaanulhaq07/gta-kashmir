@@ -3,10 +3,10 @@
 config_version=5
 
 [application]
-config/name="GTA Kashmir"
+config/name="Kashmir Drive: Sopore"
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.3", "GL Compatibility")
-config/description="A compact, stylized open-world adventure set in Sopore."
+config/description="A winter off-road driving adventure set in Sopore, Kashmir."
 
 [display]
 window/size/viewport_width=1280

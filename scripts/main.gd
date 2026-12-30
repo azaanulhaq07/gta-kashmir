@@ -35,6 +35,7 @@ var traffic_speeds: Array[float] = []
 var tree_instance_counter := 0
 var imported_tree_count := 0
 var cached_tree_scene: PackedScene
+var snow_particles: GPUParticles3D
 var player_animation_players: Array[AnimationPlayer] = []
 var pedestrian_animation_players: Array[AnimationPlayer] = []
 var animation_clock := 0.0
@@ -61,22 +62,22 @@ var save_path := "user://gta_kashmir_save.cfg"
 var sprint_held := false
 var touch_inputs := {"up": false, "down": false, "left": false, "right": false}
 var mission_names := [
-	"Back in Sopore",
-	"Mandi Mayhem",
-	"Four Routes, One Plan",
-	"The Midnight Delivery",
-	"Signal by the River",
-	"Orchard Switchback",
-	"The Sopore Showdown"
+	"Whiteout Rescue",
+	"Orchard Snow Run",
+	"Four-Wheel Supply Route",
+	"Midnight Snow Delivery",
+	"Jhelum River Trail",
+	"Mountain Switchback",
+	"Sopore Snow Rally"
 ]
 var mission_objectives := [
-	"Meet your friends at the Jhelum riverfront.",
-	"Reach the apple mandi and find the mixed-up shipment.",
-	"Visit the four marked spots around the town.",
-	"Collect the parcel at the mandi and deliver it to the market square before time runs out.",
-	"Follow the river path to find the lost keepsake.",
-	"Reach the orchard viewpoint on the outskirts.",
-	"Get to the town festival and finish the team challenge."
+	"Drive through the whiteout and reach the stranded vehicle near the river.",
+	"Take the 4x4 through snow-covered Sopore apple orchards.",
+	"Visit four supply checkpoints across the snowy rural routes.",
+	"Collect the emergency parcel and deliver it before the snowstorm closes the road.",
+	"Follow the snowy Jhelum river trail and find the lost equipment.",
+	"Climb the orchard-side mountain switchback without leaving the route.",
+	"Finish the Sopore winter off-road rally."
 ]
 var mission_positions := [
 	Vector3(-48, 0, 32),
@@ -120,35 +121,35 @@ func _build_world() -> void:
 	var world_env := WorldEnvironment.new()
 	var env := Environment.new()
 	var sky_material := ProceduralSkyMaterial.new()
-	sky_material.sky_top_color = Color(0.12, 0.28, 0.48)
-	sky_material.sky_horizon_color = Color(0.72, 0.79, 0.82)
-	sky_material.ground_bottom_color = Color(0.12, 0.17, 0.15)
-	sky_material.ground_horizon_color = Color(0.55, 0.61, 0.58)
+	sky_material.sky_top_color = Color(0.27, 0.34, 0.42)
+	sky_material.sky_horizon_color = Color(0.66, 0.72, 0.76)
+	sky_material.ground_bottom_color = Color(0.25, 0.30, 0.33)
+	sky_material.ground_horizon_color = Color(0.58, 0.64, 0.68)
 	var sky := Sky.new()
 	sky.sky_material = sky_material
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.85
+	env.ambient_light_energy = 0.72
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.62, 0.72, 0.76)
-	env.fog_density = 0.0018
+	env.fog_light_color = Color(0.70, 0.76, 0.80)
+	env.fog_density = 0.0032
 	world_env.environment = env
 	add_child(world_env)
 
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-48, -32, 0)
-	sun.light_energy = 1.35
+	sun.light_energy = 0.92
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 150.0
 	add_child(sun)
 
 	_build_kashmir_landscape()
-	_make_box("Ground", Vector3(18, -0.6, 0), Vector3(360, 1, 300), Color(0.36, 0.48, 0.31))
-	_make_box("Jhelum River", Vector3(-65, -0.15, 0), Vector3(22, 0.25, 220), Color(0.12, 0.36, 0.49))
-	_make_box("River Road", Vector3(-45, 0.02, 0), Vector3(9, 0.12, 220), Color(0.24, 0.25, 0.25))
-	_make_box("Market Road", Vector3(5, 0.02, 0), Vector3(10, 0.12, 170), Color(0.28, 0.28, 0.27))
+	_make_box("Snow Covered Ground", Vector3(18, -0.6, 0), Vector3(360, 1, 300), Color(0.78, 0.83, 0.85))
+	_make_box("Jhelum River", Vector3(-65, -0.15, 0), Vector3(22, 0.25, 220), Color(0.28, 0.43, 0.51))
+	_make_box("River Road", Vector3(-45, 0.02, 0), Vector3(9, 0.12, 220), Color(0.30, 0.34, 0.37))
+	_make_box("Market Road", Vector3(5, 0.02, 0), Vector3(10, 0.12, 170), Color(0.34, 0.37, 0.39))
 	_make_box("Cross Street", Vector3(10, 0.03, 18), Vector3(120, 0.13, 8), Color(0.29, 0.29, 0.28))
 	_make_box("South Road", Vector3(18, 0.03, 68), Vector3(115, 0.13, 8), Color(0.29, 0.29, 0.28))
 	_make_bridge()
@@ -172,8 +173,71 @@ func _build_world() -> void:
 	_make_sign(Vector3(4, 3.8, -12), "SOPORE MARKET")
 	_make_sign(Vector3(-42, 3.8, 34), "JHELUM RIVERFRONT")
 	_make_sign(Vector3(67, 3.8, 55), "APPLE ORCHARDS")
-	_make_box("Festival Square", Vector3(8, 0.08, 72), Vector3(38, 0.18, 24), Color(0.58, 0.48, 0.34))
+	_make_box("Festival Square", Vector3(8, 0.08, 72), Vector3(38, 0.18, 24), Color(0.72, 0.77, 0.79))
+	_build_winter_snow_cover()
+	_build_winter_clouds()
+	_build_snowfall()
 
+
+func _build_winter_snow_cover() -> void:
+	# Raised snow shoulders and drifts make the roads read as winter routes.
+	for side in [-1.0, 1.0]:
+		for i in range(18):
+			var z := -88.0 + float(i) * 10.0
+			_make_decor_box("River road snowbank", Vector3(-45.0 + side * 6.0, 0.42, z), Vector3(1.15, 0.82, 8.5), Color(0.88, 0.92, 0.94))
+			_make_decor_box("Market road snowbank", Vector3(5.0 + side * 7.0, 0.34, z), Vector3(1.05, 0.68, 8.5), Color(0.86, 0.91, 0.93))
+	for i in range(12):
+		var z := -62.0 + float(i) * 11.0
+		_make_decor_box("Orchard snow drift", Vector3(119.0, 0.38, z), Vector3(2.4, 0.72, 8.0), Color(0.89, 0.93, 0.95))
+	# Snow caps on a few prominent market and riverfront rooflines.
+	for x in [-14.0, 5.0, 24.0, 43.0]:
+		for z in [-58.0, -20.0, 18.0, 56.0]:
+			_make_decor_box("Fresh roof snow", Vector3(x, 8.35, z), Vector3(10.0, 0.18, 7.2), Color(0.91, 0.94, 0.96))
+
+func _build_winter_clouds() -> void:
+	var cloud_material := _material(Color(0.73, 0.78, 0.81))
+	for i in range(9):
+		var cloud := MeshInstance3D.new()
+		var cloud_mesh := SphereMesh.new()
+		cloud_mesh.radius = 1.0
+		cloud_mesh.height = 1.0
+		cloud.mesh = cloud_mesh
+		cloud.position = Vector3(-150.0 + float(i) * 37.0, 33.0 + float(i % 3) * 3.0, -112.0 + float((i * 7) % 8) * 31.0)
+		cloud.scale = Vector3(18.0 + float(i % 3) * 5.0, 2.8, 8.0 + float(i % 4) * 2.0)
+		cloud.material_override = cloud_material
+		add_child(cloud)
+
+func _build_snowfall() -> void:
+	snow_particles = GPUParticles3D.new()
+	snow_particles.name = "Continuous Kashmir Snowfall"
+	snow_particles.amount = 1500
+	snow_particles.lifetime = 8.0
+	snow_particles.preprocess = 3.0
+	snow_particles.emitting = true
+	snow_particles.visibility_aabb = AABB(Vector3(-42, -28, -42), Vector3(84, 58, 84))
+	var process_material := ParticleProcessMaterial.new()
+	process_material.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	process_material.emission_box_extents = Vector3(38, 22, 38)
+	process_material.direction = Vector3(-0.16, -1.0, 0.08)
+	process_material.spread = 14.0
+	process_material.gravity = Vector3(-0.12, -0.35, 0.04)
+	process_material.initial_velocity_min = 2.0
+	process_material.initial_velocity_max = 4.6
+	process_material.scale_min = 0.035
+	process_material.scale_max = 0.09
+	process_material.color = Color(0.98, 0.99, 1.0, 0.94)
+	snow_particles.process_material = process_material
+	var flake := QuadMesh.new()
+	flake.size = Vector2(0.09, 0.09)
+	var flake_material := StandardMaterial3D.new()
+	flake_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	flake_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	flake_material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	flake_material.albedo_color = Color(1.0, 1.0, 1.0, 0.92)
+	flake.material = flake_material
+	snow_particles.draw_pass_1 = flake
+	snow_particles.position = Vector3(0, 18, 0)
+	add_child(snow_particles)
 
 func _build_kashmir_landscape() -> void:
 	_add_mountain_range("North snow peaks", Vector3(0, -1, -132), 300.0, 54.0, 11, 58.0, true)
@@ -850,6 +914,8 @@ func _process(delta: float) -> void:
 		var offset: Vector3 = target - current
 		map_label.text = "OBJECTIVE  %s  |  %dm" % [_zone_name(target), int(Vector2(offset.x, offset.z).length())]
 	animation_clock += delta
+	if snow_particles != null and camera_pivot != null:
+		snow_particles.global_position = camera_pivot.global_position + Vector3(0, 18, 0)
 	_update_nearby_pedestrian()
 	for kind in pickups_by_kind:
 		for pickup in pickups_by_kind[kind]:
@@ -1582,8 +1648,8 @@ func _physics_process(delta: float) -> void:
 		# Steering is relative to the car rather than moving the car sideways like a character.
 		var throttle := -input_dir.y
 		var steering := input_dir.x
-		var max_forward_speed := 22.0
-		var max_reverse_speed := 6.5
+		var max_forward_speed := 25.0
+		var max_reverse_speed := 7.5
 		if throttle > 0.05:
 			vehicle_speed = move_toward(vehicle_speed, max_forward_speed, delta * 8.5)
 		elif throttle < -0.05:
@@ -1595,7 +1661,9 @@ func _physics_process(delta: float) -> void:
 			vehicle_speed = move_toward(vehicle_speed, 0.0, delta * (1.8 if absf(vehicle_speed) > 0.1 else 0.0))
 		var speed_ratio := clampf(absf(vehicle_speed) / max_forward_speed, 0.0, 1.0)
 		if absf(vehicle_speed) > 0.35:
-			var steering_rate := 1.65 * (0.28 + speed_ratio * 0.72)
+			var on_trail := absf(vehicle.global_position.x + 45.0) < 7.0 or absf(vehicle.global_position.x - 5.0) < 8.0 or absf(vehicle.global_position.x - 111.0) < 7.0 or absf(vehicle.global_position.z - 18.0) < 6.0 or absf(vehicle.global_position.z - 68.0) < 6.0
+			var snow_grip := 0.66 if on_trail else 0.43
+			var steering_rate := 1.65 * snow_grip * (0.28 + speed_ratio * 0.72)
 			vehicle.rotation.y -= steering * steering_rate * delta * signf(vehicle_speed)
 		var car_forward := -vehicle.global_basis.z
 		vehicle.velocity.x = car_forward.x * vehicle_speed
@@ -1608,8 +1676,8 @@ func _physics_process(delta: float) -> void:
 		# Damp speed after impacts so collisions feel weighty without trapping the car.
 		if vehicle.get_slide_collision_count() > 0:
 			vehicle_speed *= 0.72
-		vehicle.global_position.x = clampf(vehicle.global_position.x, -112.0, 112.0)
-		vehicle.global_position.z = clampf(vehicle.global_position.z, -112.0, 112.0)
+		vehicle.global_position.x = clampf(vehicle.global_position.x, -160.0, 180.0)
+		vehicle.global_position.z = clampf(vehicle.global_position.z, -135.0, 135.0)
 		camera_pivot.global_position = camera_pivot.global_position.lerp(vehicle.global_position, delta * 6.0)
 		camera_pivot.rotation.y = lerp_angle(camera_pivot.rotation.y, vehicle.rotation.y, delta * 2.8)
 	else:
@@ -1623,8 +1691,8 @@ func _physics_process(delta: float) -> void:
 		else:
 			player.velocity.y = 0
 		player.move_and_slide()
-		player.global_position.x = clampf(player.global_position.x, -112.0, 112.0)
-		player.global_position.z = clampf(player.global_position.z, -112.0, 112.0)
+		player.global_position.x = clampf(player.global_position.x, -160.0, 180.0)
+		player.global_position.z = clampf(player.global_position.z, -135.0, 135.0)
 		camera_pivot.global_position = camera_pivot.global_position.lerp(player.global_position, delta * 5.0)
 
 func _toggle_vehicle() -> void:
