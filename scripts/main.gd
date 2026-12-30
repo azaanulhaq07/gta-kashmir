@@ -132,6 +132,15 @@ func _build_world() -> void:
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.ambient_light_energy = 0.72
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	# Cinematic winter grade: cool highlights, slightly lifted shadows and restrained saturation.
+	env.adjustment_enabled = true
+	env.adjustment_brightness = 1.04
+	env.adjustment_contrast = 1.08
+	env.adjustment_saturation = 0.88
+	env.glow_enabled = true
+	env.glow_intensity = 0.28
+	env.glow_strength = 0.55
+	env.glow_bloom = 0.08
 	env.fog_enabled = true
 	env.fog_light_color = Color(0.70, 0.76, 0.80)
 	env.fog_density = 0.0032
@@ -142,8 +151,14 @@ func _build_world() -> void:
 	sun.rotation_degrees = Vector3(-48, -32, 0)
 	sun.light_energy = 0.92
 	sun.shadow_enabled = true
+	sun.shadow_blur = 2.0
 	sun.directional_shadow_max_distance = 150.0
 	add_child(sun)
+
+	# Reflection probes provide local environment reflections on wet/icy surfaces.
+	_add_reflection_probe(Vector3(5, 3, 0), Vector3(48, 18, 150))
+	_add_reflection_probe(Vector3(-48, 3, 0), Vector3(28, 16, 150))
+	_add_reflection_probe(Vector3(112, 3, 0), Vector3(62, 20, 150))
 
 	_build_kashmir_landscape()
 	_make_box("Snow Covered Ground", Vector3(18, -0.6, 0), Vector3(360, 1, 300), Color(0.78, 0.83, 0.85))
@@ -178,6 +193,54 @@ func _build_world() -> void:
 	_build_winter_clouds()
 	_build_snowfall()
 
+
+func _add_reflection_probe(pos: Vector3, extents: Vector3) -> void:
+	var probe := ReflectionProbe.new()
+	probe.position = pos
+	probe.size = extents
+	probe.update_mode = ReflectionProbe.UPDATE_ONCE
+	probe.intensity = 0.7
+	probe.max_distance = 90.0
+	add_child(probe)
+
+func _make_road_surface_material(base_color: Color) -> StandardMaterial3D:
+	# Tiled procedural noise gives the compact road meshes visible packed-snow/gravel breakup.
+	var noise := FastNoiseLite.new()
+	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
+	noise.frequency = 0.075
+	noise.fractal_octaves = 4
+	noise.fractal_gain = 0.55
+	var albedo_noise := NoiseTexture2D.new()
+	albedo_noise.noise = noise
+	albedo_noise.width = 256
+	albedo_noise.height = 256
+	albedo_noise.seamless = true
+	var normal_noise := NoiseTexture2D.new()
+	normal_noise.noise = noise
+	normal_noise.width = 256
+	normal_noise.height = 256
+	normal_noise.seamless = true
+	normal_noise.as_normal_map = true
+	normal_noise.bump_strength = 2.0
+	var rough_noise := NoiseTexture2D.new()
+	var rough_source := FastNoiseLite.new()
+	rough_source.noise_type = FastNoiseLite.TYPE_PERLIN
+	rough_source.frequency = 0.11
+	rough_noise.noise = rough_source
+	rough_noise.width = 128
+	rough_noise.height = 128
+	rough_noise.seamless = true
+	var material := StandardMaterial3D.new()
+	material.albedo_color = base_color
+	material.albedo_texture = albedo_noise
+	material.uv1_scale = Vector3(5.0, 5.0, 1.0)
+	material.normal_enabled = true
+	material.normal_texture = normal_noise
+	material.normal_scale = 0.28
+	material.roughness = 0.82
+	material.roughness_texture = rough_noise
+	material.metallic = 0.04
+	return material
 
 func _build_winter_snow_cover() -> void:
 	# Raised snow shoulders and drifts make the roads read as winter routes.
@@ -336,7 +399,10 @@ func _make_box(label: String, pos: Vector3, size: Vector3, color: Color) -> Stat
 	mesh.size = size
 	var visual := MeshInstance3D.new()
 	visual.mesh = mesh
-	visual.material_override = _material(color)
+	if label.to_lower().contains("road") or label.to_lower().contains("street"):
+		visual.material_override = _make_road_surface_material(color)
+	else:
+		visual.material_override = _material(color)
 	body.add_child(visual)
 	var collision := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
