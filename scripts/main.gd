@@ -661,7 +661,7 @@ func _make_riverfront_environment() -> void:
 	var path_material := _material(Color(0.48, 0.46, 0.40))
 	var dark_stone := _material(Color(0.27, 0.30, 0.29))
 	for side in [-1.0, 1.0]:
-		var edge_x := -65.0 + side * 11.0
+		var edge_x: float = -65.0 + float(side) * 11.0
 		# Continuous retaining wall, capstones and a broad pedestrian promenade.
 		var wall := MeshInstance3D.new()
 		wall.name = "Jhelum stone retaining wall"
@@ -678,7 +678,7 @@ func _make_riverfront_environment() -> void:
 		cap.position = Vector3(edge_x, 1.22, 0)
 		cap.material_override = stone_light
 		add_child(cap)
-		var promenade_x := edge_x + side * 2.1
+		var promenade_x: float = edge_x + float(side) * 2.1
 		var promenade := MeshInstance3D.new()
 		promenade.name = "Riverfront stone promenade"
 		var promenade_mesh := BoxMesh.new()
